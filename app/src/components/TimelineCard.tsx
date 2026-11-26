@@ -1,0 +1,374 @@
+import React, { useMemo, useState } from 'react';
+import type { BabyStage, GenderTheme } from '../types';
+import { getThemeTokens } from './BaloomIcons';
+import {
+  addCustomTimelineTask,
+  downloadIcsReminder,
+  getRoutineGuideForAge,
+  getTodayTimelineTasks,
+  removeCustomTimelineTask,
+  toggleTimelineTaskDone,
+  type TimelineCategory,
+  type TimelineTaskItem,
+} from '../data/timelineEngine';
+
+interface TimelineCardProps {
+  stage: BabyStage;
+  babyKey: string;
+  ageWeeks: number;
+  pregnancyWeek: number;
+  gender: GenderTheme;
+  lastFeedMinutesAgo: number | null;
+  vitaminDTime: string;
+  vitaminDTakenToday: boolean;
+  onMarkFeedLogged?: () => void;
+  onToggleVitaminD?: () => void;
+  onJumpToStudy3D?: () => void;
+  onJumpToKickCounter?: () => void;
+}
+
+const POSTPARTUM_CAT_OPTIONS: { id: TimelineCategory; label: string }[] = [
+  { id: 'feed', label: 'Cho bú / ăn' },
+  { id: 'sleep', label: 'Giấc ngủ' },
+  { id: 'diaper', label: 'Thay tã' },
+  { id: 'medicine', label: 'Uống thuốc / Vitamin' },
+  { id: 'custom', label: 'Việc khác' },
+];
+
+const PREGNANCY_CAT_OPTIONS: { id: TimelineCategory; label: string }[] = [
+  { id: 'medicine', label: 'Sắt / Canxi theo đơn' },
+  { id: 'prenatal_kick', label: 'Đếm thai máy' },
+  { id: 'checkup', label: 'Lịch khám thai' },
+  { id: 'prenatal_water', label: 'Uống nước / nghỉ' },
+  { id: 'custom', label: 'Việc khác' },
+];
+
+export const TimelineCard: React.FC<TimelineCardProps> = ({
+  stage,
+  babyKey,
+  ageWeeks,
+  pregnancyWeek,
+  gender,
+  lastFeedMinutesAgo,
+  vitaminDTime,
+  vitaminDTakenToday,
+  onMarkFeedLogged,
+  onToggleVitaminD,
+  onJumpToStudy3D,
+  onJumpToKickCounter,
+}) => {
+  const t = getThemeTokens(gender);
+  const [tickRev, setTickRev] = useState(0);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showRoutineGuide, setShowRoutineGuide] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const [newTitle, setNewTitle] = useState('');
+  const [newTime, setNewTime] = useState('20:30');
+  const [newCat, setNewCat] = useState<TimelineCategory>(stage === 'PREGNANCY' ? 'medicine' : 'feed');
+  const [newNote, setNewNote] = useState('');
+
+  const timeline = useMemo(
+    () =>
+      getTodayTimelineTasks({
+        stage,
+        babyKey,
+        ageWeeks,
+        pregnancyWeek,
+        lastFeedMinutesAgo,
+        vitaminDTime,
+        vitaminDTakenToday,
+      }),
+    [stage, babyKey, ageWeeks, pregnancyWeek, lastFeedMinutesAgo, vitaminDTime, vitaminDTakenToday, tickRev]
+  );
+
+  const routineGuide = useMemo(
+    () => (stage === 'POSTPARTUM' ? getRoutineGuideForAge(ageWeeks) : null),
+    [stage, ageWeeks]
+  );
+
+  const handleToggleItem = (item: TimelineTaskItem) => {
+    const nowDone = toggleTimelineTaskDone(babyKey, item.id);
+    if (nowDone && item.category === 'feed' && onMarkFeedLogged) {
+      onMarkFeedLogged();
+    }
+    if (item.id === 'auto-vitamin-d' && onToggleVitaminD) {
+      onToggleVitaminD();
+    }
+    setTickRev((v) => v + 1);
+  };
+
+  const handleCreateCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    addCustomTimelineTask(babyKey, stage, {
+      title: newTitle.trim(),
+      plannedTimeHm: newTime || '09:00',
+      category: newCat,
+      doctorNote: newNote.trim() || undefined,
+    });
+    setNewTitle('');
+    setNewNote('');
+    setShowAddForm(false);
+    setTickRev((v) => v + 1);
+  };
+
+  const catOptions = stage === 'PREGNANCY' ? PREGNANCY_CAT_OPTIONS : POSTPARTUM_CAT_OPTIONS;
+
+  return (
+    <div className="baloom-card baloom-surface p-4 border border-[#ECDFEA] space-y-3">
+      {/* Header + Nút đặt lịch nhắc */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
+            {stage === 'PREGNANCY' ? 'Lịch nhắc hôm nay của mẹ' : 'Timeline & Nhắc việc hôm nay'}
+          </h3>
+          <p className="text-[11px] baloom-subtext text-[#7A6F7D]">
+            {stage === 'PREGNANCY'
+              ? 'Nhắc uống bổ sung, đếm thai máy & hẹn giờ chuông thật'
+              : ageWeeks < 16
+                ? 'Gợi ý khoảng giờ mềm từ cữ vừa xong (không ép lịch cứng)'
+                : 'Nhịp sinh hoạt theo tuổi bé & nhắc việc mẹ đặt'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAddForm((v) => !v)}
+          className="font-mali text-xs font-bold px-3 py-1.5 rounded-full text-white shadow-xs active:scale-95 flex-shrink-0"
+          style={{ background: t.ctaGradient }}
+        >
+          {showAddForm ? 'Đóng' : '+ Đặt giờ nhắc'}
+        </button>
+      </div>
+
+      {/* THẺ NỔI BẬT: VIỆC TIẾP THEO CẦN LÀM */}
+      <div className="rounded-2xl p-3 bg-gradient-to-r from-[#FFF4F9] to-[#EFF7FC] border border-[#F2CCE0] flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
+              Việc tiếp theo · {timeline.nextSpotlight.timeHint}
+            </span>
+          </div>
+          <p className="font-mali text-sm font-bold text-[#352F36] mt-1 leading-snug">
+            {timeline.nextSpotlight.title}
+          </p>
+          <p className="text-[11px] text-[#665B69] mt-0.5 leading-snug">
+            {timeline.nextSpotlight.detail}
+          </p>
+        </div>
+        {timeline.nextSpotlight.category === 'prenatal_3d' && onJumpToStudy3D && (
+          <button
+            type="button"
+            onClick={onJumpToStudy3D}
+            className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-white text-[#3E7FA3] border border-[#C6E1F2] flex-shrink-0"
+          >
+            Mở 3D →
+          </button>
+        )}
+        {timeline.nextSpotlight.category === 'prenatal_kick' && onJumpToKickCounter && (
+          <button
+            type="button"
+            onClick={onJumpToKickCounter}
+            className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-white text-[#C95A8A] border border-[#F2C6DC] flex-shrink-0"
+          >
+            Đếm đạp →
+          </button>
+        )}
+      </div>
+
+      {/* FORM ĐẶT GIỜ NHẮC MỚI */}
+      {showAddForm && (
+        <form
+          onSubmit={handleCreateCustom}
+          className="rounded-2xl p-3 bg-[#FCFAF2] border border-[#EADCE5] space-y-2.5 panel-fade-in"
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {catOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setNewCat(opt.id)}
+                className={`font-mali text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                  newCat === opt.id
+                    ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
+                    : 'bg-white text-[#6A5F6E] border-[#E8DAE3]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="text-[11px] font-bold text-[#625766]">
+              Giờ nhắc
+              <input
+                type="time"
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                className="baloom-input w-full mt-1 px-2.5 py-1.5 text-xs text-[#352F36]"
+                required
+              />
+            </label>
+            <label className="col-span-2 text-[11px] font-bold text-[#625766]">
+              Việc cần nhớ
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder={stage === 'PREGNANCY' ? 'Vd: Uống viên canxi sau ăn sáng' : 'Vd: Cho bé bú / thay tã / men vi sinh'}
+                className="baloom-input w-full mt-1 px-3 py-1.5 text-xs text-[#352F36]"
+                required
+              />
+            </label>
+          </div>
+          <input
+            type="text"
+            value={newNote}
+            onChange={(e) => setNewNote(e.target.value)}
+            placeholder="Ghi chú thêm (vd: cách viên sắt 2 tiếng, theo đơn bác sĩ...)"
+            className="baloom-input w-full px-3 py-1.5 text-xs text-[#352F36]"
+          />
+          <button
+            type="submit"
+            className="font-mali w-full py-2 rounded-full text-xs font-bold text-white shadow-xs"
+            style={{ background: '#4B96BD' }}
+          >
+            Lưu vào Timeline hôm nay
+          </button>
+        </form>
+      )}
+
+      {/* DANH SÁCH VIỆC SẮP TỚI (TICK 1 CHẠM + HẸN CHUÔNG ĐIỆN THOẠI .ICS) */}
+      <div className="space-y-2">
+        {timeline.upcoming.map((item) => (
+          <div
+            key={item.id}
+            className="rounded-2xl p-2.5 bg-[#FCFAF2] border border-[#EFE3EC] flex items-start justify-between gap-2"
+          >
+            <button
+              type="button"
+              onClick={() => handleToggleItem(item)}
+              className="flex items-start gap-2.5 text-left flex-1 min-w-0 group"
+            >
+              <span className="w-6 h-6 mt-0.5 rounded-full border-2 border-[#EB8DB5] bg-white flex items-center justify-center text-xs font-bold text-transparent group-hover:text-[#EB8DB5] flex-shrink-0">
+                ✓
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
+                    {item.timeLabel}
+                  </span>
+                  <span className="font-mali text-xs font-bold text-[#352F36]">{item.title}</span>
+                </div>
+                <p className="text-[11px] text-[#6D6370] leading-snug mt-0.5">{item.subtitle}</p>
+              </div>
+            </button>
+
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {item.plannedTimeHm && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadIcsReminder({
+                      title: item.title,
+                      plannedTimeHm: item.plannedTimeHm!,
+                      detail: item.subtitle,
+                    })
+                  }
+                  title="Tải lịch báo chuông điện thoại (.ics)"
+                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#CCE2F2]"
+                >
+                  Chuông
+                </button>
+              )}
+              {item.isCustom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeCustomTimelineTask(babyKey, item.id);
+                    setTickRev((v) => v + 1);
+                  }}
+                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C62849] border border-[#F2C5D1]"
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* MỤC ĐÃ XONG HÔM NAY (GẬP GỌN CHO ĐỠ RỐI) */}
+      {timeline.completed.length > 0 && (
+        <div className="pt-1 border-t border-[#F2E6EE]">
+          <button
+            type="button"
+            onClick={() => setShowCompleted((v) => !v)}
+            className="font-mali text-xs font-bold text-[#2F8A68] flex items-center justify-between w-full"
+          >
+            <span>✓ Đã làm hôm nay ({timeline.completed.length} việc)</span>
+            <span>{showCompleted ? 'Thu gọn ↑' : 'Xem lại ↓'}</span>
+          </button>
+          {showCompleted && (
+            <div className="mt-2 space-y-1.5 panel-fade-in">
+              {timeline.completed.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleToggleItem(item)}
+                  className="w-full text-left rounded-xl px-3 py-2 bg-[#F2FBF7] border border-[#CBECE0] flex items-center justify-between gap-2"
+                >
+                  <span className="font-mali text-xs font-bold text-[#2B7A5C] line-through">
+                    {item.title}
+                  </span>
+                  <span className="text-[10.5px] font-semibold text-[#4E8F76]">Bấm để hoàn tác</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* GỢI Ý NHỊP SINH HOẠT MỤC TIÊU THEO TUỔI BÉ (CHỈ CHO HÀNH TRÌNH ĐÃ SINH) */}
+      {routineGuide && (
+        <div className="pt-1 border-t border-[#F2E6EE]">
+          <button
+            type="button"
+            onClick={() => setShowRoutineGuide((v) => !v)}
+            className="font-mali text-xs font-bold text-[#468BB0] flex items-center justify-between w-full"
+          >
+            <span>Gợi ý nhịp sinh hoạt mục tiêu ({routineGuide.ageBandLabel})</span>
+            <span>{showRoutineGuide ? 'Ẩn ↑' : 'Xem khung mẫu ↓'}</span>
+          </button>
+
+          {showRoutineGuide && (
+            <div className="mt-2.5 rounded-2xl p-3 bg-[#F6FAFD] border border-[#D4E8F5] space-y-2 text-xs panel-fade-in">
+              <p className="text-[#455A6B] leading-snug font-semibold">{routineGuide.summary}</p>
+              <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+                <div className="bg-white rounded-xl p-2 border border-[#E2EFF7]">
+                  <strong className="font-mali text-[#C95A8A]">Nhịp bú / ăn:</strong> {routineGuide.feedIntervalNote}
+                </div>
+                <div className="bg-white rounded-xl p-2 border border-[#E2EFF7]">
+                  <strong className="font-mali text-[#3E7FA3]">Thời gian thức mỗi cữ:</strong> {routineGuide.awakeWindowNote}
+                </div>
+                <div className="bg-white rounded-xl p-2 border border-[#E2EFF7]">
+                  <strong className="font-mali text-[#7E5587]">Tổng giấc ngủ:</strong> {routineGuide.sleepTargetNote}
+                </div>
+              </div>
+              <div className="space-y-1 pt-1">
+                {routineGuide.sampleBlocks.map((blk) => (
+                  <div key={blk.period} className="text-[11px] flex items-start gap-2">
+                    <span className="font-mali font-bold text-[#357CA3] min-w-[68px]">{blk.period}:</span>
+                    <span className="text-[#514754]">
+                      <strong>{blk.activity}</strong> — {blk.tip}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

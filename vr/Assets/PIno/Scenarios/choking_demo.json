@@ -1,0 +1,64 @@
+{
+  "id": "choking_demo",
+  "name": "Bé sặc sữa (bản nháp, chờ spec của Huy)",
+  "description": "Kịch bản mẫu để thử bộ chạy. Nội dung sẽ thay bằng spec chính thức (docs/PHAN-CONG.md mục 4).",
+  "difficulty": "easy",
+  "startState": "Normal",
+  "trigger": {
+    "afterSeconds": 5,
+    "babyState": "Choking",
+    "message": "Bé đang bú thì sặc, ho và khó thở!"
+  },
+  "timeLimitSeconds": 60,
+  "steps": [
+    {
+      "id": "turn_prone",
+      "action": "turn_prone",
+      "handPose": "head_down",
+      "count": 1,
+      "instruction": "Úp bé lên cẳng tay, đỡ cằm, đầu thấp hơn ngực.",
+      "reviewLesson": "so-cuu-sac-tu-the"
+    },
+    {
+      "id": "back_blows",
+      "action": "back_blow",
+      "zone": "Back",
+      "handPose": "open_palm",
+      "count": 5,
+      "instruction": "Vỗ mạnh 5 cái vào giữa hai bả vai bằng gót bàn tay.",
+      "reviewLesson": "so-cuu-sac-vo-lung"
+    },
+    {
+      "id": "turn_supine",
+      "action": "turn_supine",
+      "count": 1,
+      "instruction": "Lật ngửa bé, giữ đầu thấp.",
+      "reviewLesson": "so-cuu-sac-tu-the"
+    },
+    {
+      "id": "chest_thrusts",
+      "action": "chest_thrust",
+      "zone": "Chest",
+      "handPose": "two_fingers",
+      "count": 5,
+      "instruction": "Dùng 2 ngón tay ấn 5 lần vào giữa ngực, ngay dưới đường nối hai núm vú.",
+      "reviewLesson": "so-cuu-sac-an-nguc"
+    }
+  ],
+  "escalations": [
+    { "atSecond": 20, "babyState": "Cyanotic", "message": "Môi bé bắt đầu tím!" }
+  ],
+  "wrongActions": [
+    { "action": "give_water", "message": "Không cho bé uống nước khi đang sặc: có thể làm tắc thở nặng hơn.", "reviewLesson": "meo-sai-khi-sac" },
+    { "action": "finger_sweep", "message": "Không móc họng khi không nhìn thấy dị vật: có thể đẩy dị vật vào sâu hơn.", "reviewLesson": "meo-sai-khi-sac" },
+    { "action": "shake_baby", "message": "Không lắc bé: nguy hiểm cho não và cổ.", "reviewLesson": "meo-sai-khi-sac" }
+  ],
+  "wrongAdvice": [
+    { "atSecond": 8, "text": "Bà: \"Cho nó uống tí nước là hết sặc!\"" }
+  ],
+  "onSuccessState": "Recovered",
+  "onFailState": "Cyanotic",
+  "successMessage": "Bé đã thở lại bình thường. Bạn đã làm đúng!",
+  "failMessage": "Quá thời gian. Trong thực tế hãy gọi 115 ngay và tiếp tục sơ cứu.",
+  "reviewLessons": ["so-cuu-sac-sua"]
+}

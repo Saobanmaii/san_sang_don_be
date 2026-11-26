@@ -1,0 +1,436 @@
+@import "tailwindcss";
+
+:root {
+  --cream: #fcfaf2;
+  --pink-main: #eb8db5;
+  --pink-soft: #ffbfc5;
+  --blue-ocean: #a8d1e7;
+  --blue-deep: #5e9ec2;
+  --mauve: #d4a3c4;
+  --ink: #352f36;
+  --ink-muted: #766d78;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--cream);
+  color: var(--ink);
+  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mali {
+  font-family: 'Mali', cursive, sans-serif;
+}
+
+.font-quicksand {
+  font-family: 'Quicksand', sans-serif;
+}
+
+/* Thanh cuộn tinh gọn kiểu app điện thoại bên trong khung ứng dụng */
+.baloom-scroll {
+  scrollbar-width: none;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.baloom-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Chế độ Ban Đêm 2h Sáng dịu mắt */
+.night-mode {
+  background-color: #141926 !important;
+  color: #edf1fa !important;
+}
+
+.night-mode .baloom-surface {
+  background-color: #1e2538 !important;
+  border-color: #2f3a56 !important;
+  color: #edf1fa !important;
+}
+
+.night-mode .baloom-subtext {
+  color: #a9b4cc !important;
+}
+
+.night-mode .baloom-input {
+  background-color: #262f47 !important;
+  border-color: #3a4768 !important;
+  color: #edf1fa !important;
+}
+
+/* Giữ trạng thái DOM của 5 tab SPA bằng content-visibility: hidden (không dựng lại trang mỗi lần đổi tab) */
+.spa-view {
+  width: 100%;
+}
+
+.spa-view.inactive {
+  content-visibility: hidden;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@supports not (content-visibility: hidden) {
+  .spa-view.inactive {
+    display: none;
+  }
+}
+
+/* Chuyển trang có hướng (Directional View Transitions) chạy hoàn toàn trên GPU compositor */
+@keyframes vt-slide-out-left {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-18%);
+  }
+}
+
+@keyframes vt-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(18%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vt-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(18%);
+  }
+}
+
+@keyframes vt-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
+::view-transition-group(baloom-header) {
+  z-index: 40;
+  animation-duration: 0.22s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(baloom-nav) {
+  z-index: 50;
+  animation-duration: 0.24s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(page-content) {
+  z-index: 10;
+  overflow: clip;
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html:active-view-transition-type(forward)::view-transition-old(page-content) {
+  animation: vt-slide-out-left 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(forward)::view-transition-new(page-content) {
+  animation: vt-slide-in-right 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(backward)::view-transition-old(page-content) {
+  animation: vt-slide-out-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(backward)::view-transition-new(page-content) {
+  animation: vt-slide-in-left 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Fallback mượt cho trình duyệt chưa hỗ trợ View Transition types + hiệu ứng chuyển sub-tab */
+@keyframes panelSlideForward {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes panelSlideBackward {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes subPanelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fallback-enter-forward {
+    animation: panelSlideForward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .fallback-enter-backward {
+    animation: panelSlideBackward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .panel-fade-in {
+    animation: subPanelReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-float {
+    animation: gentleFloat 3.6s ease-in-out infinite;
+  }
+
+  .animate-soft-pulse {
+    animation: softPulseRing 1.6s ease-in-out infinite;
+  }
+
+  .animate-gentle-rock {
+    animation: gentleRock 3.2s ease-in-out infinite;
+  }
+
+  .animate-gentle-breathe {
+    animation: gentleBreathe 4s ease-in-out infinite;
+  }
+
+  .animate-gentle-pat {
+    animation: gentlePat 1.15s ease-in-out infinite;
+  }
+
+  .sound-bar {
+    animation: soundBarBounce 0.9s ease-in-out infinite alternate;
+  }
+}
+
+/* Thẻ lật 3D cho Tình huống bỏ túi 5 giây */
+.flip-scene {
+  perspective: 900px;
+}
+
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+/* Thanh trượt nhiệt kế mượt cho 1 ngón cái */
+input[type='range'].fever-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type='range'].fever-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 3.5px solid #eb8db5;
+  box-shadow: 0 4px 12px rgba(155, 110, 145, 0.35);
+  cursor: pointer;
+}
+
+@keyframes gentleRock {
+  0%, 100% { transform: rotate(-2.2deg) translateY(0); }
+  50% { transform: rotate(2.2deg) translateY(-3px); }
+}
+
+@keyframes gentleBreathe {
+  0%, 100% { transform: scale(0.98); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes gentlePat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-6px) scale(1.02); }
+  65% { transform: translateY(2px) scale(0.99); }
+}
+
+@keyframes soundBarBounce {
+  0% { transform: scaleY(0.32); }
+  100% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-group(baloom-header),
+  ::view-transition-group(baloom-nav),
+  ::view-transition-group(page-content),
+  ::view-transition-old(page-content),
+  ::view-transition-new(page-content) {
+    animation: none !important;
+  }
+}
+
+/* Hiệu ứng mở đóng mượt cho native <dialog> trên top-layer */
+dialog.baloom-dialog {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    display 0.22s,
+    overlay 0.22s;
+  transition-behavior: allow-discrete;
+}
+
+dialog.baloom-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog.baloom-dialog[open] {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+/* Mảng bóng màu freestyle nghiêng mờ phía sau thẻ trắng (Image 2 Baloom) */
+.tilted-card-wrap {
+  position: relative;
+  z-index: 1;
+  contain: layout style;
+}
+
+.tilted-backing {
+  position: absolute;
+  inset: -4px;
+  border-radius: 26px;
+  filter: blur(6px);
+  opacity: 0.72;
+  z-index: -1;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.tilted-backing-left {
+  transform: translate3d(0, 0, 0) rotate(-3.2deg);
+}
+
+.tilted-backing-right {
+  transform: translate3d(0, 0, 0) rotate(3deg);
+}
+
+.baloom-card {
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 10px 28px -8px rgba(155, 130, 152, 0.16);
+}
+
+.baloom-input {
+  background: #f4f7fa;
+  border: 1.5px solid #c7d1dc;
+  border-radius: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.baloom-input:focus {
+  outline: none;
+  border-color: #eb8db5;
+  box-shadow: 0 0 0 3px rgba(235, 141, 181, 0.22);
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes softPulseRing {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  50% { transform: scale(1.12); opacity: 0.35; }
+  100% { transform: scale(0.95); opacity: 0.75; }
+}
+
+@keyframes celebratePop {
+  0% { opacity: 0; transform: scale(0.86) translateY(16px); }
+  65% { opacity: 1; transform: scale(1.03) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes sparkleFloat {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
+  50% { transform: translateY(-7px) scale(1.12); opacity: 1; }
+}
+
+@keyframes gentleFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-celebrate-pop {
+    animation: celebratePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-sparkle {
+    animation: sparkleFloat 2.4s ease-in-out infinite;
+  }
+
+  .animate-gentle-in {
+    animation: gentleFadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}

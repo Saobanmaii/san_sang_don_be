@@ -1,0 +1,60 @@
+# Unity
+vr/[Ll]ibrary/
+vr/[Tt]emp/
+vr/[Oo]bj/
+vr/[Bb]uild/
+vr/[Bb]uilds/
+vr/[Ll]ogs/
+vr/[Uu]ser[Ss]ettings/
+vr/[Mm]emoryCaptures/
+vr/[Rr]ecordings/
+vr/*.csproj
+vr/*.sln
+vr/*.slnx
+vr/.vs/
+vr/.idea/
+vr/*.apk
+vr/*.aab
+
+# Backend (Spring Boot)
+backend/target/
+backend/build/
+backend/.gradle/
+backend/.idea/
+*.iml
+
+# Web
+web/node_modules/
+web/dist/
+web/.env.local
+
+# Chung
+~$*
+.env
+backend/.env
+backend/src/main/resources/application-local.properties
+app/node_modules/
+app/dist/
+app/.backup_v4/
+.DS_Store
+Thumbs.db
+docs/codex-log/
+.claude/settings.local.json
+
+# Deploy: DB tạm, media nặng, bí mật
+backend/data/
+assets/video/
+assets/audio/
+.env.*
+*.env
+
+# Bản build APK
+builds/
+
+# Local workspace files
+CLAUDE.md
+AGENTS.md
+ANTIGRAVITY.md
+.mcp.json
+scripts/ask-codex.ps1
+scripts/demo-video/

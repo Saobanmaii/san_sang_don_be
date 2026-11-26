@@ -1,0 +1,45 @@
+# Mặc định chạy H2 lưu ra file backend/data/ (không cần cài gì).
+# Dùng MySQL: chạy với profile mysql và đặt PINO_DB_URL / PINO_DB_USER / PINO_DB_PASS.
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: pino-backend
+  datasource:
+    url: jdbc:h2:file:./data/pino;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+pino:
+  jwt:
+    # Bản chạy thật phải đặt PINO_JWT_SECRET (ít nhất 32 ký tự)
+    secret: ${PINO_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    ttl-hours: 720
+  vr:
+    # Khóa kính VR dùng khi gửi kết quả buổi tập (header X-Device-Key)
+    device-key: ${PINO_VR_DEVICE_KEY:pino-dev-device-key}
+    code-ttl-hours: 24
+  cors:
+    origins: ${PINO_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:h2:file:./data/pino;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+---
+spring:
+  config:
+    activate:
+      on-profile: mysql
+  datasource:
+    url: ${PINO_DB_URL:jdbc:mysql://localhost:3306/pino?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8}
+    username: ${PINO_DB_USER:root}
+    password: ${PINO_DB_PASS:}

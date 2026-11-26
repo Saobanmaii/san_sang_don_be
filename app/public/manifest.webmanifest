@@ -1,0 +1,23 @@
+{
+  "name": "Sẵn Sàng Đón Bé",
+  "short_name": "Đón Bé",
+  "description": "Trợ lý đồng hành cùng bố mẹ từ mang bầu tới 3 tuổi, kèm mô hình 3D toàn cảnh & kết nối kính VR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFAF2",
+  "theme_color": "#EB8DB5",
+  "icons": [
+    {
+      "src": "/images/app/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/app/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
