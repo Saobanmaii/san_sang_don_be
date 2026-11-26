@@ -17,4 +17,4 @@ services:
         sync: false
       # Đổi thành URL Vercel thật sau khi deploy frontend
       - key: PINO_CORS_ORIGINS
-        value: https://pino-app.vercel.app
+        value: https://san-sang-don-be.vercel.app

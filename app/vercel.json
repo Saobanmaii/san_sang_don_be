@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://pino-backend.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://pino-backend-v2u6.onrender.com/api/:path*" },
     { "source": "/((?!api/|models/|images/|assets/|sw\\.js|manifest\\.webmanifest).*)", "destination": "/index.html" }
   ],
   "headers": [
