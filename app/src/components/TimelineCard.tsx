@@ -27,6 +27,8 @@ interface TimelineCardProps {
   onJumpToKickCounter?: () => void;
 }
 
+const COLLAPSED_COUNT = 3;
+
 const POSTPARTUM_CAT_OPTIONS: { id: TimelineCategory; label: string }[] = [
   { id: 'feed', label: 'Cho bú / ăn' },
   { id: 'sleep', label: 'Giấc ngủ' },
@@ -62,6 +64,8 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
   const [showAddForm, setShowAddForm] = useState(false);
   const [showRoutineGuide, setShowRoutineGuide] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
+  const [showAllItems, setShowAllItems] = useState(false);
+  const [reminderNotice, setReminderNotice] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState('');
   const [newTime, setNewTime] = useState('20:30');
@@ -87,6 +91,8 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
     [stage, ageWeeks]
   );
 
+  const visibleItems = showAllItems ? timeline.upcoming : timeline.upcoming.slice(0, COLLAPSED_COUNT);
+
   const handleToggleItem = (item: TimelineTaskItem) => {
     const nowDone = toggleTimelineTaskDone(babyKey, item.id);
     if (nowDone && item.category === 'feed' && onMarkFeedLogged) {
@@ -107,6 +113,7 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
       category: newCat,
       doctorNote: newNote.trim() || undefined,
     });
+    setReminderNotice(newTime || '09:00');
     setNewTitle('');
     setNewNote('');
     setShowAddForm(false);
@@ -141,40 +148,22 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         </button>
       </div>
 
-      {/* THẺ NỔI BẬT: VIỆC TIẾP THEO CẦN LÀM */}
-      <div className="rounded-2xl p-3 bg-gradient-to-r from-[#FFF4F9] to-[#EFF7FC] border border-[#F2CCE0] flex items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
-              Việc tiếp theo · {timeline.nextSpotlight.timeHint}
-            </span>
-          </div>
-          <p className="font-mali text-sm font-bold text-[#352F36] mt-1 leading-snug">
-            {timeline.nextSpotlight.title}
+      {/* BANNER XÁC NHẬN ĐẶT NHẮC */}
+      {reminderNotice && (
+        <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2 panel-fade-in">
+          <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
+            ✓ Đã đặt nhắc việc lúc {reminderNotice} — Bấm nút Chuông ở dòng nhắc để cài báo thức vào điện thoại
           </p>
-          <p className="text-[11px] text-[#665B69] mt-0.5 leading-snug">
-            {timeline.nextSpotlight.detail}
-          </p>
+          <button
+            type="button"
+            onClick={() => setReminderNotice(null)}
+            className="font-mali text-[11px] font-bold text-[#247A59] flex-shrink-0"
+            aria-label="Đóng thông báo"
+          >
+            Đóng
+          </button>
         </div>
-        {timeline.nextSpotlight.category === 'prenatal_3d' && onJumpToStudy3D && (
-          <button
-            type="button"
-            onClick={onJumpToStudy3D}
-            className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-white text-[#3E7FA3] border border-[#C6E1F2] flex-shrink-0"
-          >
-            Mở 3D →
-          </button>
-        )}
-        {timeline.nextSpotlight.category === 'prenatal_kick' && onJumpToKickCounter && (
-          <button
-            type="button"
-            onClick={onJumpToKickCounter}
-            className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-white text-[#C95A8A] border border-[#F2C6DC] flex-shrink-0"
-          >
-            Đếm đạp →
-          </button>
-        )}
-      </div>
+      )}
 
       {/* FORM ĐẶT GIỜ NHẮC MỚI */}
       {showAddForm && (
@@ -240,10 +229,22 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
 
       {/* DANH SÁCH VIỆC SẮP TỚI (TICK 1 CHẠM + HẸN CHUÔNG ĐIỆN THOẠI .ICS) */}
       <div className="space-y-2">
-        {timeline.upcoming.map((item) => (
+        {timeline.upcoming.length === 0 && (
+          <div className="rounded-2xl p-3 bg-[#F2FBF7] border border-[#CBECE0]">
+            <p className="font-mali text-xs font-bold text-[#2B7A5C]">{timeline.nextSpotlight.title}</p>
+            <p className="text-[11px] text-[#4E6F61] mt-0.5 leading-snug">{timeline.nextSpotlight.detail}</p>
+          </div>
+        )}
+        {visibleItems.map((item, idx) => {
+          const isNext = idx === 0;
+          return (
           <div
             key={item.id}
-            className="rounded-2xl p-2.5 bg-[#FCFAF2] border border-[#EFE3EC] flex items-start justify-between gap-2"
+            className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 ${
+              isNext
+                ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
+                : 'bg-[#FCFAF2] border border-[#EFE3EC]'
+            }`}
           >
             <button
               type="button"
@@ -254,6 +255,11 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
                 ✓
               </span>
               <div className="min-w-0">
+                {isNext && (
+                  <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white mb-1">
+                    VIỆC TIẾP THEO
+                  </span>
+                )}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
                     {item.timeLabel}
@@ -265,6 +271,24 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
             </button>
 
             <div className="flex items-center gap-1 flex-shrink-0">
+              {item.category === 'prenatal_3d' && onJumpToStudy3D && (
+                <button
+                  type="button"
+                  onClick={onJumpToStudy3D}
+                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#C6E1F2]"
+                >
+                  Mở 3D
+                </button>
+              )}
+              {item.category === 'prenatal_kick' && onJumpToKickCounter && (
+                <button
+                  type="button"
+                  onClick={onJumpToKickCounter}
+                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C95A8A] border border-[#F2C6DC]"
+                >
+                  Đếm đạp
+                </button>
+              )}
               {item.plannedTimeHm && (
                 <button
                   type="button"
@@ -295,7 +319,19 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
+        {timeline.upcoming.length > COLLAPSED_COUNT && (
+          <button
+            type="button"
+            onClick={() => setShowAllItems((v) => !v)}
+            className="font-mali text-xs font-bold text-[#468BB0] w-full py-1.5 rounded-full bg-[#F4FAFE] border border-[#D4E8F5]"
+          >
+            {showAllItems
+              ? 'Thu gọn lịch ▴'
+              : `Xem toàn bộ lịch hôm nay (${timeline.upcoming.length} việc) ▾`}
+          </button>
+        )}
       </div>
 
       {/* MỤC ĐÃ XONG HÔM NAY (GẬP GỌN CHO ĐỠ RỐI) */}

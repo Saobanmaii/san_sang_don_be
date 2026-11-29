@@ -29,9 +29,7 @@ const SAMPLE_AI_FOOD_QUERIES = [
   'Cá hồi áp chảo',
   'Rau ngót sống',
   'Nước dừa tươi',
-  'Trà sữa trân châu',
   'Ốc luộc sả',
-  'Đu đủ xanh',
 ];
 
 export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
@@ -106,19 +104,17 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
 
   const foodRiskRank = { safe: 0, caution: 1, avoid: 2 } as const;
   const activeConsult = useMemo(() => {
-    if (localConsult?.found && aiConsult) {
-      const saferLevel =
-        foodRiskRank[localConsult.level] >= foodRiskRank[aiConsult.level]
-          ? localConsult.level
-          : aiConsult.level;
-      return { ...aiConsult, level: saferLevel };
+    if (localConsult?.found && (
+      !aiConsult || localConsult.isNd100Notice || foodRiskRank[localConsult.level] > foodRiskRank[aiConsult.level]
+    )) {
+      return localConsult;
     }
-    return aiConsult ?? (localConsult?.found ? localConsult : null);
+    return aiConsult;
   }, [aiConsult, localConsult]);
   const levelBadge = (lv: 'safe' | 'caution' | 'avoid') => {
-    if (lv === 'safe') return { label: 'Ăn tốt (Nấu chín)', bg: '#EDF9F4', border: '#9ADBC0', color: '#217856', dot: '#2EA378' };
-    if (lv === 'caution') return { label: 'Ăn vừa phải / Lưu ý', bg: '#FFF9EA', border: '#F2D28B', color: '#96630E', dot: '#E09F24' };
-    return { label: 'Nên kiêng / Tránh', bg: '#FFF0F3', border: '#F0A3B7', color: '#C62849', dot: '#D9385A' };
+    if (lv === 'safe') return { label: 'Ăn tốt', bg: '#EDF9F4', border: '#9ADBC0', color: '#217856', dot: '#2EA378' };
+    if (lv === 'caution') return { label: 'Ăn vừa phải · Lưu ý cách chế biến', bg: '#FFF9EA', border: '#F2D28B', color: '#96630E', dot: '#E09F24' };
+    return { label: 'Nên kiêng / Tránh trong thai kỳ', bg: '#FFF0F3', border: '#F0A3B7', color: '#C62849', dot: '#D9385A' };
   };
 
   return (
@@ -134,7 +130,7 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
             color: subTab === 'safety' ? '#FFFFFF' : '#736877',
           }}
         >
-          Hỏi AI: Ăn được không?
+          Tra cứu món ăn
         </button>
         <button
           type="button"
@@ -162,7 +158,7 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
               />
               <div>
                 <h2 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
-                  Hỏi AI bất kỳ món ăn / đồ uống nào
+                  Kiểm tra món ăn &amp; đồ uống cho mẹ bầu
                 </h2>
                 <p className="text-[11px] baloom-subtext text-[#736877] leading-snug">
                   Tự phân biệt sống/tái với nấu chín &amp; lưu ý theo tuần thai {pregnancyWeek}
@@ -190,23 +186,24 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 className="font-mali px-3.5 py-2 rounded-2xl text-xs font-bold text-white shadow-xs active:scale-95 flex-shrink-0"
                 style={{ background: t.ctaGradient }}
               >
-                {aiLoading ? 'Đang hỏi...' : 'Hỏi AI'}
+                {aiLoading ? 'Đang tra cứu...' : 'Tra cứu'}
               </button>
             </form>
 
-            {/* Gợi ý hỏi nhanh 1 chạm */}
-            <div className="flex flex-wrap gap-1.5">
-              {SAMPLE_AI_FOOD_QUERIES.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => void handleAskFoodAi(sample)}
-                  className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FCFAF2] text-[#5C5160] border border-[#EADCE5] active:scale-95"
-                >
-                  {sample}
-                </button>
-              ))}
-            </div>
+            {!query.trim() && (
+              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+                {SAMPLE_AI_FOOD_QUERIES.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => void handleAskFoodAi(sample)}
+                    className="justify-self-start font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FCFAF2] text-[#5C5160] border border-[#EADCE5] active:scale-95"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* KẾT QUẢ TƯ VẤN TỪ AI / KHO TRA CỨU THÔNG MINH */}
@@ -218,27 +215,27 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 background: levelBadge(activeConsult.level).bg,
               }}
             >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span
                   className="font-mali text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white"
                   style={{ background: levelBadge(activeConsult.level).dot }}
                 >
-                  {levelBadge(activeConsult.level).label}
+                  {'isNd100Notice' in activeConsult && activeConsult.isNd100Notice
+                    ? 'Thông tin theo Nghị định 100/2014'
+                    : levelBadge(activeConsult.level).label}
                 </span>
-                <span className="font-mali text-[10.5px] font-bold text-[#6A5F6E]">
-                  {aiConsult?.mode === 'ai_guarded'
-                    ? 'AI Gemini (đã qua bộ lọc an toàn)'
-                    : '✓ Kho dinh dưỡng đã kiểm duyệt'}
-                </span>
+                {activeConsult.preparationTip && (
+                  <span className="text-xs font-semibold leading-snug text-[#355E75]">
+                    {activeConsult.preparationTip}
+                  </span>
+                )}
               </div>
               <h3 className="font-mali text-base font-bold text-[#352F36]">{activeConsult.title}</h3>
               <p className="text-xs font-semibold text-[#473E4B] leading-relaxed">{activeConsult.summary}</p>
-              {activeConsult.preparationTip && (
-                <div className="rounded-xl p-2.5 bg-white/85 border border-black/5 text-xs text-[#355E75] font-semibold">
-                  Cách ăn an toàn: {activeConsult.preparationTip}
-                </div>
-              )}
-              <div className="text-[10px] text-[#7D7180]">Nguồn: {activeConsult.source}</div>
+              <div className="text-[10px] text-[#7D7180]">
+                Nguồn: {activeConsult.source}
+                {'mode' in activeConsult && activeConsult.mode === 'ai_guarded' && ' · AI Gemini (đã qua bộ lọc an toàn)'}
+              </div>
             </div>
           )}
 

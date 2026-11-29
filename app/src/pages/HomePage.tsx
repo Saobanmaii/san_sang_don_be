@@ -1,17 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import type { ActivityType, GenderTheme, LocalProfile, NavTab } from '../types';
+import React, { useMemo, useState } from 'react';
+import type { ActivityType, LocalProfile, NavTab } from '../types';
 import {
   getThemeTokens,
   IconChatBaloom,
   IconCube3DBaloom,
   IconHeartPlusBaloom,
-  IconSosSirenBaloom,
-  IconSoundWaveBaloom,
   IconStudyBookBaloom,
 } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
 import { TimelineCard } from '../components/TimelineCard';
-import { soundEngine } from '../utils/sound';
 import {
   getBabyKey,
   getTodayActivitySummary,
@@ -33,6 +30,12 @@ interface HomePageProps {
   ) => void;
 }
 
+const QUICK_LOGS: { type: ActivityType; label: string; noun: string }[] = [
+  { type: 'feed', label: '+ Ghi vừa bú', noun: 'cữ bú' },
+  { type: 'sleep', label: '+ Ghi giấc ngủ', noun: 'giấc ngủ' },
+  { type: 'diaper', label: '+ Ghi thay tã', noun: 'thay tã' },
+];
+
 function formatAgeBadge(ageWeeks: number): string {
   if (ageWeeks < 14) return `${ageWeeks} tuần tuổi`;
   const months = Math.floor(ageWeeks / 4.33);
@@ -51,13 +54,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
 }) => {
   const t = getThemeTokens(profile.babyGender);
-  const [shhhPlaying, setShhhPlaying] = useState(() => soundEngine.getState().activeTrack === 'shhh');
-
-  useEffect(() => {
-    return soundEngine.subscribe(() => {
-      setShhhPlaying(soundEngine.getState().activeTrack === 'shhh');
-    });
-  }, []);
+  const [quickNotice, setQuickNotice] = useState<{ noun: string; time: string } | null>(null);
 
   const babyKey = useMemo(
     () => getBabyKey(profile.babyName, profile.babyBirthDate),
@@ -74,6 +71,13 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const ppDrills = useMemo(() => getDrillCardsForStage('POSTPARTUM'), []);
   const doneDrills = ppDrills.filter((d) => (profile.completedDrillIds ?? []).includes(d.id)).length;
+
+  const handleQuickLog = (type: ActivityType, noun: string) => {
+    onLogActivity(type);
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setQuickNotice({ noun, time });
+  };
 
   const handleToggleVitaminD = () => {
     onUpdateProfile({
@@ -92,7 +96,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="font-mali text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-transform active:scale-95"
             style={{ background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` }}
           >
-            Hồ sơ {profile.babyName} · {formatAgeBadge(ageWeeks)}
+            Hồ sơ của bé
           </button>
 
           <button
@@ -100,35 +104,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             onClick={onQuickSwitchDemo}
             className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-white baloom-surface text-[#C95A8A] border border-[#F3C8DC] shadow-xs active:scale-95"
           >
-            Chế độ Mang bầu (Demo) ⇄
+            Xem thử giao diện Mang bầu ⇄
           </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              { key: 'BOY' as GenderTheme, label: 'Bé Trai', activeBg: '#A8D1E7', color: '#4589AF', border: '#A8D1E7' },
-              { key: 'MIX' as GenderTheme, label: 'Hồng + Xanh', activeBg: 'linear-gradient(90deg,#EB8DB5,#90C6E3)', color: '#9D5E86', border: '#D4A3C4' },
-              { key: 'GIRL' as GenderTheme, label: 'Bé Gái', activeBg: '#EB8DB5', color: '#C95A8A', border: '#EB8DB5' },
-            ] as const
-          ).map((item) => {
-            const active = profile.babyGender === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onUpdateProfile({ babyGender: item.key })}
-                className="font-mali py-1.5 rounded-full text-xs font-bold transition-all active:scale-95"
-                style={{
-                  background: active ? item.activeBg : '#FFFFFF',
-                  color: active ? '#FFFFFF' : item.color,
-                  border: `1.5px solid ${item.border}`,
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -142,42 +119,38 @@ export const HomePage: React.FC<HomePageProps> = ({
                 {formatAgeBadge(ageWeeks)}
                 {profile.babyWeightKg ? ` · ${profile.babyWeightKg} kg` : ''}
               </span>
-              <h2 className="font-mali text-lg font-bold leading-snug text-[#352F36]">
-                Đồng hành cùng {profile.babyName}
+              <h2 className="font-mali text-sm font-bold leading-snug text-[#352F36]">
+                Ghi nhanh hoạt động vừa xong của bé
               </h2>
-              <p className="text-xs baloom-subtext text-[#675D6B] leading-snug">
-                Lịch nhắc tự động theo nhịp tuổi của con — không lo nhớ nhớ quên quên.
-              </p>
             </div>
             <SmartIllustration
               src="/images/app/baloom/baloom-hero-family.png"
               fallbackSrc="/images/app/hero-home.png"
               alt="Gia đình chăm bé"
               motion="float"
-              className="w-24 h-22 object-contain flex-shrink-0"
+              className="w-20 h-20 object-contain flex-shrink-0"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => soundEngine.toggleTrack('shhh')}
-              className="font-mali py-2.5 px-3 rounded-full text-xs font-bold text-white shadow-sm inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-              style={{ background: shhhPlaying ? '#4A94BD' : t.ctaGradient }}
-            >
-              <IconSoundWaveBaloom className="w-4 h-4" />
-              <span>{shhhPlaying ? 'Đang phát Shhh...' : 'Bật tiếng Shhh dỗ bé'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('sos')}
-              className="font-mali py-2.5 px-3 rounded-full text-xs font-bold bg-[#FFF0F3] text-[#C62849] border-2 border-[#EC7590] inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <IconSosSirenBaloom className="w-4 h-4" />
-              <span>SOS Cấp cứu 115</span>
-            </button>
+          <div className="grid grid-cols-3 gap-2">
+            {QUICK_LOGS.map((q) => (
+              <button
+                key={q.type}
+                type="button"
+                onClick={() => handleQuickLog(q.type, q.noun)}
+                className="font-mali py-2.5 px-1.5 rounded-full text-[11.5px] font-bold text-white shadow-sm active:scale-95 transition-transform"
+                style={{ background: t.ctaGradient }}
+              >
+                {q.label}
+              </button>
+            ))}
           </div>
+
+          {quickNotice && (
+            <p className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] text-[11.5px] font-semibold text-[#247A59] leading-snug panel-fade-in">
+              ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} — Lịch bên dưới đã tự cập nhật
+            </p>
+          )}
         </div>
       </div>
 

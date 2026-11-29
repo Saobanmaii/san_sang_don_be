@@ -5,6 +5,7 @@ import { SmartIllustration } from '../components/SmartIllustration';
 import {
   NO_BUY_ITEMS,
   SHOP_ESSENTIALS,
+  estimateShopTotalVnd,
   type BudgetTier,
 } from '../data/pregnancyData';
 import { normalizeVn } from '../data/smartLookupEngine';
@@ -21,21 +22,19 @@ const BUDGET_TABS: { id: BudgetTier; label: string; hint: string }[] = [
   { id: 'full', label: 'Đầy đủ', hint: 'Cao cấp êm ái' },
 ];
 
-type ShopFilterTab = 'all' | ShopCategory | 'no_buy';
+type ShopFilterTab = 'all' | ShopCategory;
 
 const GROUP_CHIPS: { id: ShopFilterTab; label: string }[] = [
-  { id: 'all', label: 'Tất cả đồ cần' },
-  { id: 'hospital_bag', label: 'Đi sinh (Túi viện)' },
-  { id: 'baby_care', label: 'Tã & Vệ sinh' },
+  { id: 'all', label: 'Tất cả' },
+  { id: 'baby_care', label: 'Chăm bé' },
+  { id: 'hospital_bag', label: 'Túi đi sinh' },
   { id: 'sleep_safety', label: 'Ngủ & Y tế' },
-  { id: 'no_buy', label: 'Không cần mua' },
 ];
 
 const ND100_QUERY_KEYWORDS = ['sua cong thuc', 'sua bot', 'binh sua', 'binh bu', 'num vu', 'ti gia', 'num ti', 'bot an dam'];
 
 function formatVnd(amount: number): string {
-  if (amount <= 0) return '0đ';
-  return `${Math.round(amount / 1000).toLocaleString('vi-VN')}k`;
+  return `${amount.toLocaleString('vi-VN')} ₫`;
 }
 
 export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
@@ -58,10 +57,7 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
     [normalizedQuery]
   );
 
-  const totalEstimate = useMemo(
-    () => SHOP_ESSENTIALS.reduce((sum, it) => sum + (it.estimatedVnd[budget] ?? 0), 0),
-    [budget]
-  );
+  const totalEstimate = estimateShopTotalVnd(budget);
   const remainingEstimate = useMemo(
     () =>
       SHOP_ESSENTIALS.filter((it) => !checkedIds.includes(it.id)).reduce(
@@ -72,7 +68,6 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
   );
 
   const filteredEssentials = useMemo(() => {
-    if (groupFilter === 'no_buy') return [];
     return SHOP_ESSENTIALS.filter((item) => {
       if (groupFilter !== 'all' && item.group !== groupFilter) return false;
       const isDone = checkedIds.includes(item.id);
@@ -83,14 +78,6 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
       return hay.includes(normalizedQuery);
     });
   }, [groupFilter, statusFilter, checkedIds, normalizedQuery]);
-
-  const filteredNoBuy = useMemo(() => {
-    if (groupFilter !== 'all' && groupFilter !== 'no_buy') return [];
-    if (!normalizedQuery) return NO_BUY_ITEMS;
-    return NO_BUY_ITEMS.filter((nb) =>
-      normalizeVn(`${nb.title} ${nb.whyAvoid}`).includes(normalizedQuery)
-    );
-  }, [groupFilter, normalizedQuery]);
 
   return (
     <div className="px-4 pt-2 pb-8 space-y-3.5">
@@ -104,7 +91,10 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                 Sắm đồ đón bé theo ngân sách
               </h2>
               <p className="text-[11px] baloom-subtext text-[#756A78]">
-                Đã có {checkedIds.length}/{SHOP_ESSENTIALS.length} món · Còn cần ~{formatVnd(remainingEstimate)} (Tổng ~{formatVnd(totalEstimate)})
+                Đã có {checkedIds.length}/{SHOP_ESSENTIALS.length} món · Còn cần {formatVnd(remainingEstimate)}
+              </p>
+              <p className="font-mali text-xs font-bold text-[#352F36]">
+                Tổng dự toán · Khoảng {formatVnd(totalEstimate)}
               </p>
             </div>
           </div>
@@ -133,14 +123,37 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
         </div>
       </div>
 
-      {/* 2. THANH TÌM KIẾM KHÔNG DẤU + CHIA NHÓM TIÊU CHÍ LOGIC (KHÔNG PHẢI CUỘN DÀI!) */}
+      <div className="rounded-2xl p-3 bg-[#EDF9F4] border border-[#B8E4D3] text-[11px] text-[#2B664F]">
+        <strong>Tuân thủ Nghị định 100/2014:</strong> Trang sắm đồ chỉ gợi ý vật dụng chăm sóc an toàn, không kinh doanh trực tiếp và không quảng cáo sữa công thức (&lt; 24 tháng), bình bú hay ti giả.
+      </div>
+
+      <details className="group baloom-card baloom-surface border-2 border-[#F5CAD9]">
+        <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl bg-[#FFF4F7] p-3 font-mali text-xs font-bold text-[#B8375A]">
+          <span>5 món KHÔNG cần mua (Tiết kiệm ~1,5 – 3,6 triệu &amp; Phòng rủi ro)</span>
+          <span aria-hidden="true" className="transition-transform group-open:rotate-180">▾</span>
+        </summary>
+        <ul className="space-y-2 p-3">
+          {NO_BUY_ITEMS.map((nb) => (
+            <li key={nb.id} className="rounded-2xl p-3 bg-[#FFF4F7] border border-[#F6CEDC] space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mali text-xs font-bold text-[#B8375A]">{nb.title}</span>
+                <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white text-[#2E8565]">
+                  {nb.saveAmount}
+                </span>
+              </div>
+              <p className="text-xs text-[#5E444D] leading-snug">{nb.whyAvoid}</p>
+            </li>
+          ))}
+        </ul>
+      </details>
+
       <div className="baloom-card baloom-surface p-3.5 border border-[#ECE0E9] space-y-2.5">
         <div className="flex gap-2">
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm nhanh không dấu: tã nb, nhiệt kế, túi ngủ, gối lõm..."
+            placeholder="Tìm nhanh không dấu: tã NB, nhiệt kế, túi ngủ..."
             className="baloom-input flex-1 px-3 py-2 text-xs text-[#352F36]"
           />
           {searchQuery && (
@@ -154,23 +167,19 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
           )}
         </div>
 
-        {/* Chip chia theo mục đích / thời điểm cần dùng (tự xuống dòng gọn đẹp, không bị cắt chữ trên laptop/mobile) */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Loại đồ">
+          <span className="text-[11px] font-semibold text-[#7D7180]">Loại đồ:</span>
           {GROUP_CHIPS.map((chip) => {
             const active = groupFilter === chip.id;
             return (
               <button
                 key={chip.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setGroupFilter(chip.id)}
                 className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full border transition-all active:scale-95"
                 style={{
-                  background:
-                    active
-                      ? chip.id === 'no_buy'
-                        ? '#D9385A'
-                        : '#4B96BD'
-                      : '#FCFAF2',
+                  background: active ? '#4B96BD' : '#FCFAF2',
                   color: active ? '#FFFFFF' : '#584E5C',
                   borderColor: active ? 'transparent' : '#E7DAE4',
                 }}
@@ -181,36 +190,31 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
           })}
         </div>
 
-        {/* Bộ lọc phụ: Tất cả / Chưa mua / Đã có */}
-        {groupFilter !== 'no_buy' && (
-          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-            <span className="text-[#7D7180] font-semibold">
-              Đang hiện {filteredEssentials.length} món thiết yếu
-            </span>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'todo', label: 'Chưa mua' },
-                  { id: 'done', label: 'Đã có' },
-                ] as const
-              ).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setStatusFilter(st.id)}
-                  className={`font-mali font-bold px-2.5 py-0.5 rounded-full border ${
-                    statusFilter === st.id
-                      ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
-                      : 'bg-white text-[#6C6170] border-[#E7DAE4]'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]" role="group" aria-label="Tình trạng">
+          <span className="text-[#7D7180] font-semibold">Tình trạng:</span>
+          {(
+            [
+              { id: 'all', label: 'Tất cả' },
+              { id: 'todo', label: 'Còn thiếu' },
+              { id: 'done', label: 'Đã mua' },
+            ] as const
+          ).map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              aria-pressed={statusFilter === st.id}
+              onClick={() => setStatusFilter(st.id)}
+              className={`font-mali font-bold px-2.5 py-0.5 rounded-full border ${
+                statusFilter === st.id
+                  ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
+                  : 'bg-white text-[#6C6170] border-[#E7DAE4]'
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] font-semibold text-[#7D7180]">Đang hiện {filteredEssentials.length} món thiết yếu</p>
       </div>
 
       {/* THẺ GIẢI THÍCH NGAY KHI GÕ TÌM SỮA CÔNG THỨC / BÌNH BÚ (ĐIỂM CỘNG PHÁP LÝ NĐ 100!) */}
@@ -228,7 +232,7 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
       {/* 3. DANH SÁCH ĐỒ THIẾT YẾU ĐÃ LỌC */}
       {filteredEssentials.length > 0 && (
         <div className="space-y-2.5">
-          {filteredEssentials.map((item) => {
+          {filteredEssentials.map((item, idx) => {
             const checked = checkedIds.includes(item.id);
             const offer = item.partnerOffers?.find((o) => o.tier === budget);
             return (
@@ -245,10 +249,11 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                     className="w-15 h-15 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E6EC] flex-shrink-0"
                   />
                   <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="font-mali text-sm font-bold leading-snug">{item.title}</h3>
                       <button
                         type="button"
+                        aria-pressed={checked}
                         onClick={() => onToggleChecked(item.id)}
                         className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full flex-shrink-0 transition-all active:scale-95"
                         style={{
@@ -256,82 +261,50 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                           color: checked ? '#FFFFFF' : '#C95A8A',
                         }}
                       >
-                        {checked ? '✓ Đã có' : 'Đã mua'}
+                        {checked ? '✓ Đã có' : 'Đánh dấu đã có'}
                       </button>
                     </div>
                     <div className="text-[11px] font-bold text-[#468BB0]">{item.quantity}</div>
-                    <p className="text-xs baloom-subtext text-[#675D6B] leading-snug">{item.tip}</p>
+                    <p className="text-xs baloom-subtext text-[#675D6B] leading-snug">
+                      <strong>Lưu ý chọn:</strong> {item.tip}
+                    </p>
                   </div>
                 </div>
 
                 {offer && (
-                  <div className="rounded-2xl p-2.5 bg-[#F7FBFE] border border-[#D4E8F5] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
-                          {offer.partnerName}
-                        </span>
-                        <span className="font-mali text-xs font-bold text-[#C95A8A]">{offer.priceRange}</span>
+                  <details open={idx === 0} className="group rounded-2xl bg-[#F7FBFE] border border-[#D4E8F5]">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 px-2.5 py-2 font-mali text-[11px] font-bold text-[#357CA3]">
+                      <span className="group-open:hidden">Xem giá tham khảo ({offer.priceRange}) &amp; nơi bán</span>
+                      <span className="hidden group-open:inline">Thu gọn giá tham khảo &amp; nơi bán</span>
+                      <span aria-hidden="true" className="transition-transform group-open:rotate-180">▾</span>
+                    </summary>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
+                            {offer.partnerName}
+                          </span>
+                          <span className="font-mali text-xs font-bold text-[#C95A8A]">{offer.priceRange}</span>
+                        </div>
+                        <div className="text-xs font-semibold text-[#423A46] mt-0.5 break-words">{offer.productName}</div>
                       </div>
-                      <div className="text-xs font-semibold text-[#423A46] mt-0.5 truncate">{offer.productName}</div>
+                      <a
+                        href={offer.productUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full text-white flex-shrink-0 active:scale-95"
+                        style={{ background: '#74B4D8' }}
+                      >
+                        Xem nơi bán
+                      </a>
                     </div>
-                    <a
-                      href={offer.productUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full text-white flex-shrink-0 active:scale-95"
-                      style={{ background: '#74B4D8' }}
-                    >
-                      Xem nơi bán ↗
-                    </a>
-                  </div>
+                  </details>
                 )}
               </div>
             );
           })}
         </div>
       )}
-
-      {/* 4. MỤC ĐỒ KHÔNG CẦN MUA (HIỆN KHI CHỌN CHIP "KHÔNG CẦN MUA" HOẶC "TẤT CẢ") */}
-      {filteredNoBuy.length > 0 && (
-        <div className="baloom-card baloom-surface p-4 border-2 border-[#F5CAD9] space-y-3">
-          <div className="flex items-center gap-3">
-            <SmartIllustration
-              src="/images/app/baloom/item-no-buy-pillow.png"
-              fallbackSrc="/images/app/lesson-ngu-an-toan.png"
-              alt="Đồ không nên mua cho trẻ sơ sinh"
-              className="w-16 h-16 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F5D6E2] flex-shrink-0"
-            />
-            <div>
-              <h3 className="font-mali text-sm font-bold text-[#C6385C]">
-                Đồ KHÔNG cần mua (Tiết kiệm &amp; Phòng rủi ro)
-              </h3>
-              <p className="text-[11px] baloom-subtext text-[#6D5660]">
-                Khuyến cáo an toàn từ AAP &amp; Bộ Y tế khuyên tránh dùng cho trẻ sơ sinh:
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {filteredNoBuy.map((nb) => (
-              <div key={nb.id} className="rounded-2xl p-3 bg-[#FFF4F7] border border-[#F6CEDC] space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mali text-xs font-bold text-[#B8375A]">{nb.title}</span>
-                  <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white text-[#2E8565] flex-shrink-0">
-                    {nb.saveAmount}
-                  </span>
-                </div>
-                <p className="text-xs text-[#5E444D] leading-snug">{nb.whyAvoid}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Cam kết NĐ 100 gọn cuối trang */}
-      <div className="rounded-2xl p-3 bg-[#EDF9F4] border border-[#B8E4D3] text-[11px] text-[#2B664F]">
-        <strong>Tuân thủ NĐ 100/2014:</strong> Sữa mẹ là thức ăn tốt nhất cho trẻ sơ sinh và trẻ nhỏ. Trang sắm đồ chỉ gợi ý vật dụng chăm sóc an toàn, không kinh doanh trực tiếp và không quảng cáo sữa công thức (&lt; 24 tháng), bình bú hay núm vú giả.
-      </div>
     </div>
   );
 };

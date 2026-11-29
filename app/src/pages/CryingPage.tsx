@@ -155,15 +155,34 @@ export const CryingPage: React.FC<CryingPageProps> = ({
 
   return (
     <div className="px-4 pt-2 pb-8 space-y-4">
-      {/* 1. BỘ PHÁT 4 ÂM THANH RU OFFLINE + HẸN GIỜ TẮT ÊM AAP */}
+      {/* 1. KIỂM TRA DẤU HIỆU NGUY HIỂM (CỜ ĐỎ) TRƯỚC TIÊN */}
+      <div className="rounded-[22px] p-3.5 bg-[#FFF2F5] border border-[#F4BCCB] space-y-2">
+        <div className="font-mali text-xs font-bold text-[#C62849]">
+          Kiểm tra dấu hiệu nguy hiểm trước khi dỗ bé:
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {getCryingRedFlags(ageWeeks).map((rf) => (
+            <button
+              key={rf.id}
+              type="button"
+              onClick={() => onOpenSos(rf.emergencyScenarioId)}
+              className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-[#C62849] border border-[#EE9EB2] active:scale-95"
+            >
+              {rf.label} →
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. BỘ PHÁT 4 ÂM THANH RU + HẸN GIỜ TẮT ÊM AAP */}
       <div className="baloom-card baloom-surface p-4 border border-[#F0DFEB] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
-              Âm thanh ru êm 1 chạm (Offline)
+              Âm thanh ru êm 1 chạm
             </h2>
             <p className="text-[11px] baloom-subtext text-[#736877]">
-              Có thể bật chồng 2 âm cùng lúc · Đặt cách bé ≥ 2m (≤ 50 dB)
+              Dùng được cả khi mất mạng, có thể bật chồng 2 âm (đặt loa cách bé từ 2m)
             </p>
           </div>
           {mixerState.activeTrack !== null && (
@@ -223,25 +242,6 @@ export const CryingPage: React.FC<CryingPageProps> = ({
               </button>
             ))}
           </div>
-        </div>
-      </div>
-
-      {/* 2. LOẠI TRỪ NHANH CỜ ĐỎ TRƯỚC TIÊN */}
-      <div className="rounded-[22px] p-3.5 bg-[#FFF2F5] border border-[#F4BCCB] space-y-2">
-        <div className="font-mali text-xs font-bold text-[#C62849]">
-          Loại trừ nhanh: Bé có dấu hiệu nguy hiểm nào dưới đây không?
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {getCryingRedFlags(ageWeeks).map((rf) => (
-            <button
-              key={rf.id}
-              type="button"
-              onClick={() => onOpenSos(rf.emergencyScenarioId)}
-              className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-[#C62849] border border-[#EE9EB2] active:scale-95"
-            >
-              {rf.label} →
-            </button>
-          ))}
         </div>
       </div>
 
@@ -435,23 +435,26 @@ export const CryingPage: React.FC<CryingPageProps> = ({
         )}
       </div>
 
-      {/* 4. HỎI THĂM CẢM XÚC BỐ MẸ NHÂN VĂN MỚI (THAY HOÀN TOÀN ĐOẠN "TỰ NHIÊN KIỆT SỨC BỎ ĐI" CŨ!) */}
-      <div className="baloom-card baloom-surface p-4 border-2 border-[#EAD4E6] space-y-3">
-        <div className="flex items-center gap-3">
-          <SmartIllustration
-            src="/images/app/baloom/parent-calm-pause.png"
-            fallbackSrc="/images/app/baloom/baloom-hero-family.png"
-            alt="Đồng hành cùng cảm xúc bố mẹ"
-            className="w-22 h-18 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#EFE2EC] flex-shrink-0"
-          />
+      {/* 4. ĐỒNG HÀNH CẢM XÚC BỐ MẸ GỌN NHẸ (CHỈ BUNG CHI TIẾT KHI BẤM CHỌN) */}
+      <div className="baloom-card baloom-surface p-3.5 border border-[#EAD4E6] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-mali text-sm font-bold text-[#352F36]">
+            <h3 className="font-mali text-xs font-bold text-[#352F36]">
               {PARENT_EMOTION_CHECKIN.question}
             </h3>
-            <p className="text-[11px] baloom-subtext text-[#6D6270] leading-snug">
-              Tiếng khóc kéo dài dễ làm nhịp tim người lớn căng lên — chọn cảm giác hiện tại của bạn nhé:
+            <p className="text-[10.5px] baloom-subtext text-[#6D6270]">
+              Chạm để bật đồng hồ nghỉ 5 phút hoặc gọi người thân đổi ca khi mệt
             </p>
           </div>
+          {selectedEmotion && (
+            <button
+              type="button"
+              onClick={() => setSelectedEmotion(null)}
+              className="font-mali text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-[#F4EDF2] text-[#6B606E]"
+            >
+              Thu gọn
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">
@@ -461,7 +464,7 @@ export const CryingPage: React.FC<CryingPageProps> = ({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setSelectedEmotion(opt.id)}
+                onClick={() => setSelectedEmotion((cur) => (cur === opt.id ? null : opt.id))}
                 className="font-mali p-2 rounded-2xl text-[11px] font-bold border text-center transition-all active:scale-95"
                 style={{
                   background:

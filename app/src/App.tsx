@@ -538,46 +538,46 @@ export function App() {
   const pregnancyHeaderMeta: Record<PregnancyTab, { title: string; subtitle: string }> = {
     p_home: {
       title: `Đón ${profile.babyName}`,
-      subtitle: `Tuần ${profile.pregnancyWeek}/40 · Đếm ngược & Lịch hôm nay`,
+      subtitle: `Tuần ${profile.pregnancyWeek}/40 thai kỳ`,
     },
     p_food: {
-      title: 'Ăn Uống & Hỏi AI',
-      subtitle: `Tra món bầu bằng AI Gemini · Tuần ${profile.pregnancyWeek}`,
+      title: 'Tra Cứu Ăn Uống',
+      subtitle: `Dinh dưỡng mẹ bầu tuần ${profile.pregnancyWeek}`,
     },
     p_sos: {
       title: 'SOS Khẩn Cấp Mẹ Bầu',
-      subtitle: 'Gọi 115 · Đếm thai máy · Cơn gò 5-1-1',
+      subtitle: 'Gọi 115, cờ đỏ thai kỳ, đếm gò',
     },
     p_study: {
       title: 'Học & Luyện Tiền Sản',
-      subtitle: '3D tay 2 khúc · Luyện cờ đỏ có Quiz · VR',
+      subtitle: 'Mô hình 3D, tình huống & kính VR',
     },
     p_shop: {
       title: 'Sắm Đồ Đón Bé',
-      subtitle: 'Tìm nhanh · Lọc nhóm thông minh · NĐ 100',
+      subtitle: '',
     },
   };
 
   const postpartumHeaderMeta: Record<NavTab, { title: string; subtitle: string }> = {
     home: {
       title: profile.babyName,
-      subtitle: `${formatAgeLabel(ageWeeks)} · Timeline & Nhắc việc hôm nay`,
+      subtitle: `${formatAgeLabel(ageWeeks)}, lịch chăm bé hôm nay`,
     },
     crying: {
       title: 'Dỗ Bé Dịu Êm',
-      subtitle: '4 âm ru · 6 thẻ hình kiểm tra · Đồng hành bố mẹ',
+      subtitle: 'Kiểm tra cờ đỏ, âm ru & nguyên nhân',
     },
     sos: {
       title: 'SOS Cấp Cứu Nhanh',
-      subtitle: 'Gọi 115 · 1 hình lớn hành động ngay · Offline',
+      subtitle: 'Gọi 115, hướng dẫn từng bước',
     },
     qa_check: {
-      title: 'Hỏi AI & Màu Phân',
-      subtitle: 'Tư vấn triệu chứng AI Gemini & 6 màu phân',
+      title: 'Hỏi Đáp & Màu Phân',
+      subtitle: 'Tra cứu triệu chứng & 6 màu phân',
     },
     study: {
       title: 'Góc Học & Luyện 3D',
-      subtitle: '8 bài 3D tay 2 khúc · Luyện sơ cứu · Kính VR',
+      subtitle: '8 bài 3D, luyện sơ cứu & kính VR',
     },
   };
 
@@ -763,7 +763,10 @@ export function App() {
             </div>
           </div>
 
-          <div className="mt-5 text-center space-y-2">
+          <div className="mt-5 rounded-2xl p-3 bg-white/85 border border-[#EADCE5] text-center space-y-2">
+            <p className="font-mali text-[11px] font-bold text-[#6E6273]">
+              Thử nhanh với dữ liệu mẫu (Không cần nhập thông tin)
+            </p>
             <div className="flex items-center justify-center gap-2">
               <button
                 type="button"
@@ -777,9 +780,9 @@ export function App() {
                   });
                   setActivePregnancyTab('p_home');
                 }}
-                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full bg-white border border-[#EEDAE5] text-[#C95A8A]"
+                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full bg-[#FFF5F9] border border-[#EEDAE5] text-[#C95A8A]"
               >
-                Xem nhanh: Bầu tuần 34
+                Mẫu Mẹ bầu Tuần 34
               </button>
               <button
                 type="button"
@@ -793,9 +796,9 @@ export function App() {
                   });
                   setActiveTab('home');
                 }}
-                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full bg-white border border-[#D4E7F4] text-[#3E7FA3]"
+                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full bg-[#F2F9FD] border border-[#D4E7F4] text-[#3E7FA3]"
               >
-                Xem nhanh: Bé 6 tuần
+                Mẫu Bé 6 tuần tuổi
               </button>
             </div>
           </div>
@@ -821,11 +824,24 @@ export function App() {
           nightMode={nightMode}
           onToggleNight={() => setNightMode((n) => !n)}
           leftAction={
-            <img
-              src="/images/logo.png"
-              alt="Logo Sẵn Sàng Đón Bé"
-              className="w-10 h-10 rounded-full bg-white/95 p-1 shadow-sm border border-[#F3DCE7]"
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setOnboardChoice(profile.stage);
+                handleUpdateProfile({ onboarded: false });
+              }}
+              title="Về màn hình chọn hành trình ban đầu"
+              aria-label="Về màn hình chọn hành trình ban đầu"
+              className="w-10 h-10 rounded-full bg-white/95 p-1 shadow-sm border border-[#F3DCE7] active:scale-95 transition-transform select-none cursor-pointer"
+            >
+              <img
+                src="/images/logo.png"
+                alt="Logo Sẵn Sàng Đón Bé"
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                className="w-full h-full rounded-full object-contain pointer-events-none select-none"
+              />
+            </button>
           }
         />
 
@@ -1129,23 +1145,23 @@ export function App() {
                   className="relative flex flex-col items-center justify-center w-16 h-12 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9385A]"
                 >
                   <span
-                    className="flex flex-col items-center justify-center rounded-full border-3 border-white"
+                    className="flex flex-col items-center justify-center rounded-full border-4 border-white"
                     style={{
-                      width: '62px',
-                      height: '62px',
-                      transform: active ? 'translateY(-15px) scale(1.06)' : 'translateY(-11px) scale(1)',
+                      width: '68px',
+                      height: '68px',
+                      transform: active ? 'translateY(-17px) scale(1.06)' : 'translateY(-13px) scale(1)',
                       transition: 'transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease',
                       background: active
                         ? 'linear-gradient(135deg, #C81E45 0%, #E84E71 100%)'
-                        : 'linear-gradient(135deg, #DE365C 0%, #F06A88 100%)',
+                        : 'linear-gradient(135deg, #D9264E 0%, #F0597B 100%)',
                       color: '#FFFFFF',
                       boxShadow: active
-                        ? '0 10px 22px -3px rgba(217, 56, 90, 0.55)'
-                        : '0 7px 16px -4px rgba(217, 56, 90, 0.38)',
+                        ? '0 12px 26px -3px rgba(217, 56, 90, 0.62)'
+                        : '0 9px 20px -4px rgba(217, 56, 90, 0.48)',
                     }}
                   >
                     {item.icon}
-                    <span className="font-mali text-[10px] font-bold leading-none mt-0.5 tracking-wide">
+                    <span className="font-mali text-[11px] font-bold leading-none mt-0.5 tracking-wide">
                       SOS
                     </span>
                   </span>
@@ -1364,8 +1380,37 @@ export function App() {
                     </label>
                   )}
 
+                  <div className="space-y-1.5 pt-1">
+                    <span className="block text-[11px] font-bold text-[#6A5F6E]">Tông màu giao diện</span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'BOY', label: 'Bé Trai (Xanh)' },
+                          { id: 'MIX', label: 'Hồng + Xanh' },
+                          { id: 'GIRL', label: 'Bé Gái (Hồng)' },
+                        ] as { id: GenderTheme; label: string }[]
+                      ).map((g) => {
+                        const active = profile.babyGender === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleUpdateProfile({ babyGender: g.id })}
+                            className={`font-mali text-[11px] font-bold py-1.5 px-2 rounded-full border transition-all ${
+                              active
+                                ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
+                                : 'bg-white text-[#6A5F6E] border-[#EADCE5]'
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[11px] font-bold text-[#6A5F6E]">Đổi hành trình ứng dụng</span>
+                    <span className="text-[11px] font-bold text-[#6A5F6E]">Xem thử giai đoạn khác</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1374,7 +1419,7 @@ export function App() {
                       }}
                       className="font-mali text-[11.5px] font-bold px-3 py-1 rounded-full bg-[#FFF0F6] text-[#C95A8A] border border-[#F4C8DD]"
                     >
-                      {isPregnancy ? 'Sang Đã sinh 0–3t ⇄' : 'Sang Đang mang bầu ⇄'}
+                      {isPregnancy ? 'Xem thử giao diện Sau sinh ⇄' : 'Xem thử giao diện Mang bầu ⇄'}
                     </button>
                   </div>
                 </div>

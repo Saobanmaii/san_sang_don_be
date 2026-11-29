@@ -161,7 +161,18 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
     getEmergencyScenario(babyScenarioId) ?? orderedBabyScenarios[0] ?? EMERGENCY_SCENARIOS[0];
   const currentStep = currentBaby.steps[stepIdx] ?? currentBaby.steps[0];
   const chosenTriage = selectedTriageIdx !== null ? currentBaby.options[selectedTriageIdx] : null;
-  const shouldShowSteps = chosenTriage ? chosenTriage.showSteps : true;
+  const shouldShowSteps = chosenTriage?.kind === 'unsure' ? false : chosenTriage ? chosenTriage.showSteps : true;
+
+  const pickUnsureBranch = (kind: 'watch' | 'danger') => {
+    const idx = currentBaby.options.findIndex((o) => o.kind === kind);
+    if (idx < 0) return;
+    setSelectedTriageIdx(idx);
+    const opt = currentBaby.options[idx];
+    if (!opt.showSteps) setShow3d(false);
+    if (currentBaby.hasSeizureTimer && opt.kind === 'danger' && seizureStartMs === null) {
+      setSeizureStartMs(Date.now());
+    }
+  };
 
   const linked3dSeq = useMemo(() => {
     if (!currentBaby.pose3dId) return null;
@@ -242,6 +253,88 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
     return avgInt <= 5.5 && avgDur >= 45;
   }, [contractions]);
 
+  const contactsBlock = (
+    <div className="pt-2.5 border-t border-[#F5CBD6] space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mali text-xs font-bold text-[#7D3547]">Gọi người thân</span>
+        <button
+          type="button"
+          onClick={onOpenContactsModal}
+          className="font-mali text-[11px] font-bold text-[#357CA3] underline"
+        >
+          Quản lý liên hệ
+        </button>
+      </div>
+
+      {emergencyContacts.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2">
+          {emergencyContacts.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => handleTriggerCall(c.name || c.relation, c.phone)}
+              className="font-mali py-2 px-3 rounded-2xl bg-white text-[#1E6B50] border-2 border-[#6BC8A1] shadow-xs flex items-center gap-2 text-left active:scale-95 transition-transform"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
+                <IconPhoneCallBaloom className="w-3.5 h-3.5" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-xs font-bold">Gọi {c.name || c.relation}</span>
+                <span className="block text-[10.5px] text-[#457865] break-all">{c.phone}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {['Chồng/Vợ', 'Ông/Bà'].map((rel) => (
+            <button
+              key={rel}
+              type="button"
+              onClick={() => (onQuickAddContact ? setQuickRel((cur) => (cur === rel ? null : rel)) : onOpenContactsModal())}
+              className="font-mali py-2.5 px-3 rounded-2xl bg-white text-[#357CA3] border-2 border-dashed border-[#9CCBE6] text-xs font-bold active:scale-95 transition-transform"
+            >
+              + Thêm số {rel}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {quickRel && onQuickAddContact && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!quickPhone.trim()) return;
+            onQuickAddContact(quickRel, quickPhone.trim());
+            setQuickPhone('');
+            setQuickRel(null);
+          }}
+          className="flex gap-1.5 pt-1 panel-fade-in"
+        >
+          <input
+            type="tel"
+            value={quickPhone}
+            onChange={(e) => setQuickPhone(e.target.value)}
+            placeholder={`Nhập SĐT ${quickRel}...`}
+            className="baloom-input flex-1 px-3 py-1.5 text-xs bg-white text-[#352F36]"
+            autoFocus
+            required
+          />
+          <button
+            type="submit"
+            className="font-mali px-3.5 py-1.5 rounded-xl bg-[#2E8E6B] text-white text-xs font-bold"
+          >
+            Lưu
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
+  const contactsAfterFlags = (
+    <div className="rounded-[24px] p-4 bg-[#FFF0F3] border border-[#F2BAC9]">{contactsBlock}</div>
+  );
+
   return (
     <div className="px-4 pt-2 pb-8 space-y-3.5">
       {/* 1. KHỐI GỌI 115 TO RÕ TRÊN CÙNG + NÚT GỌI NHANH NGƯỜI THÂN NGAY BÊN DƯỚI */}
@@ -265,106 +358,7 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
           </button>
         </div>
 
-        {/* HÀNG NÚT GỌI NGAY NGƯỜI THÂN 1 CHẠM */}
-        <div className="pt-2.5 border-t border-[#F5CBD6] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mali text-xs font-bold text-[#7D3547]">
-              Gọi ngay người thân hỗ trợ:
-            </span>
-            <button
-              type="button"
-              onClick={onOpenContactsModal}
-              className="font-mali text-[11px] font-bold text-[#357CA3] underline"
-            >
-              {emergencyContacts.length > 0 ? 'Sửa danh bạ' : '+ Thêm số khác'}
-            </button>
-          </div>
-
-          {emergencyContacts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2">
-              {emergencyContacts.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => handleTriggerCall(c.name || c.relation, c.phone)}
-                  className="font-mali py-2 px-3 rounded-2xl bg-white text-[#1E6B50] border-2 border-[#6BC8A1] shadow-xs flex items-center gap-2 text-left active:scale-95 transition-transform"
-                >
-                  <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
-                    <IconPhoneCallBaloom className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="min-w-0 leading-tight">
-                    <span className="block text-xs font-bold truncate">Gọi ngay · {c.name || c.relation}</span>
-                    <span className="block text-[10.5px] text-[#457865] truncate">{c.phone}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { rel: 'Chồng / Vợ', hint: 'Bấm để gọi ngay' },
-                  { rel: 'Ông / Bà', hint: 'Bấm để gọi ngay' },
-                ] as const
-              ).map((item) => (
-                <div key={item.rel} className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerCall(item.rel, 'Chưa lưu số riêng')}
-                    className="font-mali w-full py-2 px-3 rounded-2xl bg-white text-[#1E6B50] border-2 border-[#7CCBA9] shadow-xs flex items-center gap-2 text-left active:scale-95 transition-transform"
-                  >
-                    <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
-                      <IconPhoneCallBaloom className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="min-w-0 leading-tight">
-                      <span className="block text-xs font-bold truncate">Gọi ngay {item.rel}</span>
-                      <span className="block text-[10px] text-[#4C7A68] truncate">{item.hint}</span>
-                    </span>
-                  </button>
-                  {onQuickAddContact && (
-                    <button
-                      type="button"
-                      onClick={() => setQuickRel((cur) => (cur === item.rel ? null : item.rel))}
-                      className="font-mali text-[10.5px] font-bold text-[#357CA3] underline pl-1"
-                    >
-                      Cài số {item.rel}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Ô gắn số siêu tốc 3 giây ngay tại chỗ khi chưa lưu */}
-          {quickRel && onQuickAddContact && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!quickPhone.trim()) return;
-                onQuickAddContact(quickRel, quickPhone.trim());
-                setQuickPhone('');
-                setQuickRel(null);
-              }}
-              className="flex gap-1.5 pt-1 panel-fade-in"
-            >
-              <input
-                type="tel"
-                value={quickPhone}
-                onChange={(e) => setQuickPhone(e.target.value)}
-                placeholder={`Nhập SĐT ${quickRel}...`}
-                className="baloom-input flex-1 px-3 py-1.5 text-xs bg-white text-[#352F36]"
-                autoFocus
-                required
-              />
-              <button
-                type="submit"
-                className="font-mali px-3.5 py-1.5 rounded-xl bg-[#2E8E6B] text-white text-xs font-bold"
-              >
-                Lưu nút gọi
-              </button>
-            </form>
-          )}
-        </div>
+        {stage === 'POSTPARTUM' && contactsBlock}
       </div>
 
       {/* ==================== SOS HÀNH TRÌNH MANG BẦU ==================== */}
@@ -393,6 +387,8 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
               );
             })}
           </div>
+
+          {contactsAfterFlags}
 
           <div className="baloom-card baloom-surface p-4 border-2 border-[#F2BAC9] space-y-3 panel-fade-in">
             <h2 className="font-mali text-base font-bold text-[#C62849] leading-snug">
@@ -653,7 +649,33 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
                   })}
                 </div>
 
-                {chosenTriage && (
+                {chosenTriage?.kind === 'unsure' && (
+                  <div className="rounded-2xl p-3 bg-[#FFF8E6] border-2 border-[#F0C36A] space-y-2 panel-fade-in">
+                    <p className="font-mali text-xs font-bold text-[#8A5A00]">Cách kiểm tra nhanh trong 3 giây</p>
+                    <ol className="list-decimal pl-4 space-y-0.5 text-[11.5px] font-semibold text-[#5A4A2A]">
+                      <li>Nhìn miệng/mũi và màu môi xem có tím không</li>
+                      <li>Ghé tai nghe xem bé có khóc hay ho ra tiếng không</li>
+                    </ol>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => pickUnsureBranch('watch')}
+                        className="font-mali text-xs font-bold px-3 py-2 rounded-2xl text-white bg-[#3B9673] text-left active:scale-[0.99]"
+                      >
+                        Bé còn ho/khóc được → Xem cách theo dõi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => pickUnsureBranch('danger')}
+                        className="font-mali text-xs font-bold px-3 py-2 rounded-2xl text-white bg-[#D9385A] text-left active:scale-[0.99]"
+                      >
+                        Không khóc được / Tím môi → Xem 4 bước sơ cứu ngay
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {chosenTriage && chosenTriage.kind !== 'unsure' && (
                   <div className="rounded-xl p-2.5 bg-[#FFF4F7] border border-[#F2BDCE] text-xs space-y-1">
                     <p className="font-mali font-bold text-[#C62849]">{chosenTriage.headline}</p>
                     <ul className="space-y-0.5 text-[11.5px] font-semibold text-[#4E3D46]">

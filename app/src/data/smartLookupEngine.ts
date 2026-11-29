@@ -156,7 +156,7 @@ const FOODS: FoodEntry[] = [
     title: 'Cá hồi',
     level: 'safe',
     summary: 'Giàu DHA, omega-3 và đạm, ít thủy ngân. Nên ăn 2–3 bữa cá ít thủy ngân mỗi tuần.',
-    tip: 'Nấu chín hoàn toàn (thịt chuyển màu hồng nhạt đục, tách thớ dễ).',
+    tip: 'Chỉ ăn khi đã nấu chín kỹ.',
     raw: { level: 'avoid', summary: 'Cá hồi sống/sashimi có nguy cơ nhiễm Listeria và ký sinh trùng.', preparationTip: 'Chỉ ăn cá hồi đã nấu chín kỹ.' },
   },
   {
@@ -546,7 +546,7 @@ export function smartSearchPregnancyFood(query: string, pregnancyWeek: number): 
       found: false,
       level: 'caution',
       title: 'Nhập tên món ăn để tra',
-      summary: 'Ví dụ: "cá hồi", "rau ngót sống", "nước dừa", "trứng lòng đào", "cà phê".',
+      summary: 'Ví dụ: "cá hồi áp chảo", "rau ngót sống", "nước dừa tươi", "ốc luộc sả".',
       preparationTip: 'Có thể gõ không dấu.',
       image: IMG.foodPlate,
       source: SRC_FOOD,

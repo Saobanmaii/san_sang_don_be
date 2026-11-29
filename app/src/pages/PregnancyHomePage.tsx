@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import type { GenderTheme, LocalProfile, PregnancyTab } from '../types';
-import { getThemeTokens, IconSosSirenBaloom } from '../components/BaloomIcons';
+import type { LocalProfile, PregnancyTab } from '../types';
+import { getThemeTokens } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
 import { TimelineCard } from '../components/TimelineCard';
 import { getBabyKey, localDateKey } from '../data/activityTracker';
@@ -22,6 +22,10 @@ interface PregnancyHomePageProps {
     tab: PregnancyTab,
     options?: { studySubTab?: '3d' | 'drills'; redFlagId?: string }
   ) => void;
+}
+
+function stripEnglishParen(text: string): string {
+  return text.replace(/\s*\(Monitor\)/gi, '');
 }
 
 function estimateDueDateFromWeek(pregnancyWeek: number): string {
@@ -94,7 +98,7 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
             className="font-mali text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-transform active:scale-95"
             style={{ background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` }}
           >
-            Hồ sơ mẹ bầu · Tuần {week}
+            Hồ sơ mẹ bầu
           </button>
 
           <button
@@ -102,35 +106,8 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
             onClick={onQuickSwitchDemo}
             className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-white baloom-surface text-[#4B8BB0] border border-[#CDE4F4] shadow-xs active:scale-95"
           >
-            Chế độ Đã sinh (Demo) ⇄
+            Xem thử giao diện Sau sinh ⇄
           </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              { key: 'BOY' as GenderTheme, label: 'Bé Trai', activeBg: '#A8D1E7', color: '#4589AF', border: '#A8D1E7' },
-              { key: 'MIX' as GenderTheme, label: 'Hồng + Xanh', activeBg: 'linear-gradient(90deg,#EB8DB5,#90C6E3)', color: '#9D5E86', border: '#D4A3C4' },
-              { key: 'GIRL' as GenderTheme, label: 'Bé Gái', activeBg: '#EB8DB5', color: '#C95A8A', border: '#EB8DB5' },
-            ] as const
-          ).map((item) => {
-            const active = profile.babyGender === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onUpdateProfile({ babyGender: item.key })}
-                className="font-mali py-1.5 rounded-full text-xs font-bold transition-all active:scale-95"
-                style={{
-                  background: active ? item.activeBg : '#FFFFFF',
-                  color: active ? '#FFFFFF' : item.color,
-                  border: `1.5px solid ${item.border}`,
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -206,7 +183,6 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
             </div>
             <div className="flex justify-between text-[10.5px] font-mali text-[#887D8B]">
               <span>Tuần 1</span>
-              <span>Đã đi được {progressPct}% chặng đường</span>
               <span>Tuần 40</span>
             </div>
           </div>
@@ -228,10 +204,9 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
             <button
               type="button"
               onClick={() => onNavigatePregnancy('p_sos')}
-              className="font-mali py-2.5 px-3 rounded-full text-xs font-bold bg-[#FFF0F3] text-[#C62849] border border-[#F09BB0] inline-flex items-center justify-center gap-1.5 active:scale-95"
+              className="font-mali py-2.5 px-3 rounded-full text-xs font-bold bg-[#EBF6FC] text-[#357CA3] border border-[#C6E1F2] inline-flex items-center justify-center gap-1.5 active:scale-95"
             >
-              <IconSosSirenBaloom className="w-4 h-4" />
-              <span>SOS / Đếm gò 115</span>
+              <span>Đếm thai máy &amp; Cơn gò</span>
             </button>
           </div>
         </div>
@@ -285,8 +260,8 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
                   {done ? '✓ Đã thực hiện' : 'Đánh dấu xong'}
                 </button>
               </div>
-              <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">{c.title}</div>
-              <p className="text-[11.5px] text-[#5D5361] leading-snug">{c.detail}</p>
+              <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">{stripEnglishParen(c.title)}</div>
+              <p className="text-[11.5px] text-[#5D5361] leading-snug">{stripEnglishParen(c.detail)}</p>
             </div>
           );
         })}
@@ -302,8 +277,8 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
                 </span>
                 {done && <span className="font-mali text-[11px] font-bold text-[#247A59]">✓ Đã hẹn</span>}
               </div>
-              <div className="font-mali text-xs font-bold text-[#352F36]">{c.title}</div>
-              <p className="text-[11.5px] text-[#5D5361] leading-snug">{c.detail}</p>
+              <div className="font-mali text-xs font-bold text-[#352F36]">{stripEnglishParen(c.title)}</div>
+              <p className="text-[11.5px] text-[#5D5361] leading-snug">{stripEnglishParen(c.detail)}</p>
             </div>
           );
         })}
@@ -320,7 +295,7 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
                   <span className="font-mali text-[10px] font-bold text-[#857A88]">
                     Đã qua ({c.weekLabel}):
                   </span>{' '}
-                  <span className="text-xs font-semibold text-[#5E5462]">{c.title}</span>
+                  <span className="text-xs font-semibold text-[#5E5462]">{stripEnglishParen(c.title)}</span>
                 </div>
                 <span className="font-mali text-[10.5px] font-bold text-[#2F8A68] flex-shrink-0">Đã qua</span>
               </div>

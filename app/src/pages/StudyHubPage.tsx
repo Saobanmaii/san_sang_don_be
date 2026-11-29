@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, setStoredToken } from '../api/client';
 import type { BabyStage, GenderTheme, Milestone, UserProfile, VrSessionDetail } from '../types';
 import { Baby3DViewer } from '../components/Baby3DViewer';
@@ -68,6 +68,8 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
   const isPregnancy = journey === 'PREGNANCY';
 
   const [subTab, setSubTab] = useState<'3d' | 'drills' | 'age_guide'>(initialSubTab);
+  const viewerCardRef = useRef<HTMLDivElement>(null);
+  const drillDetailRef = useRef<HTMLDivElement>(null);
 
   // 3D Viewer state (8 bài 3D với tay người lớn 2 khúc!)
   const availableSequences = useMemo(() => POSE_SEQUENCES_3D, []);
@@ -202,6 +204,29 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
   const autoMilestoneIdx = resolveMilestoneIndexForAge(ageWeeks, milestones.length);
   const shownMilestoneIdx = previewMilestoneIdx ?? autoMilestoneIdx;
   const currentMilestone = milestones[shownMilestoneIdx] ?? null;
+  const showChokingCard = (() => {
+    if (!currentMilestone) return shownMilestoneIdx >= 3;
+    const label = currentMilestone.label;
+    const first = parseInt(label.match(/\d+/)?.[0] ?? '', 10);
+    if (Number.isNaN(first)) return shownMilestoneIdx >= 3;
+    if (/tuần/i.test(label)) return first >= 26;
+    return true;
+  })();
+
+  const selectSequence = (seqId: string) => {
+    setSequenceId(seqId);
+    setStepIndex(0);
+    setPlayMode('sequence');
+    setIsPlaying(true);
+    setHighlightZone(null);
+    window.setTimeout(() => {
+      viewerCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  };
+
+  const activePrenatalModule = isPregnancy
+    ? PRENATAL_3D_MODULES.find((m) => m.sequenceId === activeSequence.id) ?? null
+    : null;
 
   return (
     <div className="px-4 pt-2 pb-8 space-y-4">
@@ -255,55 +280,33 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
             <div className="baloom-card baloom-surface p-3.5 border border-[#EFE1EA] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mali text-xs font-bold text-[#C95A8A]">
-                  Lớp học tiền sản 3D (Tay hướng dẫn 2 khúc giải phẫu)
+                  Lớp học tiền sản 3D
                 </span>
                 <span className="font-mali text-xs font-bold text-[#3E7FA3]">
                   Đã nắm {completedPrenatalIds.length}/{PRENATAL_3D_MODULES.length}
                 </span>
               </div>
-              <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
                 {PRENATAL_3D_MODULES.map((mod) => {
                   const active = activeSequence.id === mod.sequenceId;
                   const done = completedPrenatalIds.includes(mod.id);
                   return (
-                    <div
+                    <button
                       key={mod.id}
-                      className="rounded-2xl p-2.5 border transition-colors flex items-center justify-between gap-2"
+                      type="button"
+                      onClick={() => selectSequence(mod.sequenceId)}
+                      className="rounded-2xl p-2.5 border text-left transition-all active:scale-95"
                       style={{
                         background: active ? '#FFF6FA' : '#FCFAF2',
                         borderColor: active ? '#EB8DB5' : done ? '#B5E4D0' : '#ECE0E9',
                       }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSequenceId(mod.sequenceId);
-                          setStepIndex(0);
-                          setPlayMode('sequence');
-                          setIsPlaying(true);
-                          setHighlightZone(null);
-                        }}
-                        className="text-left flex-1 min-w-0"
-                      >
-                        <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
-                          {mod.weekHint}
-                        </span>
-                        <div className="font-mali text-xs font-bold text-[#352F36] mt-0.5">{mod.title}</div>
-                        <div className="text-[11px] text-[#756A78] leading-snug">{mod.subtitle}</div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onTogglePrenatalDone(mod.id)}
-                        className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full flex-shrink-0"
-                        style={{
-                          background: done ? '#3EA37D' : '#FFFFFF',
-                          color: done ? '#FFFFFF' : '#7A6F7D',
-                          border: done ? 'none' : '1.2px solid #DFD2DC',
-                        }}
-                      >
-                        {done ? '✓ Đã nắm' : 'Đánh dấu'}
-                      </button>
-                    </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mali text-[10px] font-bold text-[#357CA3] truncate">{mod.weekHint}</span>
+                        {done && <span className="text-[11px] font-bold text-[#247A59]">✓</span>}
+                      </div>
+                      <div className="font-mali text-xs font-bold text-[#352F36] mt-0.5 leading-snug">{mod.title}</div>
+                    </button>
                   );
                 })}
               </div>
@@ -312,7 +315,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
             <div className="space-y-2.5">
               <div>
                 <div className="font-mali text-xs font-bold text-[#3E7FA3] mb-1.5">
-                  6 bài chăm bé hằng ngày (Bế, vỗ ợ, đạp xe, xoa bụng, Tummy Time, trớ sữa):
+                  6 bài chăm bé hằng ngày:
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {DAILY_SEQUENCES_3D.map((seq) => {
@@ -321,13 +324,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                       <button
                         key={seq.id}
                         type="button"
-                        onClick={() => {
-                          setSequenceId(seq.id);
-                          setStepIndex(0);
-                          setPlayMode('sequence');
-                          setIsPlaying(true);
-                          setHighlightZone(null);
-                        }}
+                        onClick={() => selectSequence(seq.id)}
                         className="font-mali px-3 py-2 rounded-2xl text-xs font-bold text-left border transition-all active:scale-95"
                         style={{
                           background: active ? t.ctaGradient : '#FFFFFF',
@@ -345,7 +342,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
 
               <div>
                 <div className="font-mali text-xs font-bold text-[#C95A8A] mb-1.5">
-                  2 bài 3D sơ cứu để tập trước lúc bình tĩnh:
+                  2 bài sơ cứu để tập trước:
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {FIRST_AID_SEQUENCES_3D.map((seq) => {
@@ -354,13 +351,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                       <button
                         key={seq.id}
                         type="button"
-                        onClick={() => {
-                          setSequenceId(seq.id);
-                          setStepIndex(0);
-                          setPlayMode('sequence');
-                          setIsPlaying(true);
-                          setHighlightZone(null);
-                        }}
+                        onClick={() => selectSequence(seq.id)}
                         className="font-mali px-3 py-2 rounded-2xl text-xs font-bold text-left border transition-all active:scale-95"
                         style={{
                           background: active ? '#D9385A' : '#FFF6F9',
@@ -379,6 +370,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
           )}
 
           {/* KHUNG MÔ HÌNH 3D (CHỈ MOUNT KHI TAB HỌC & SUB-TAB 3D ĐANG MỞ!) */}
+          <div ref={viewerCardRef} className="space-y-2.5 scroll-mt-3">
           {isActive && subTab === '3d' && (
             <Baby3DViewer
               sequence={activeSequence}
@@ -402,6 +394,34 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
               isActive={isActive && subTab === '3d'}
             />
           )}
+
+          <div className="rounded-2xl p-3 bg-white baloom-surface border border-[#EFE1EA] flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="font-mali text-xs font-bold text-[#352F36] leading-snug">
+                {activePrenatalModule ? activePrenatalModule.title : activeSequence.title}
+              </div>
+              <p className="text-[11px] text-[#756A78] leading-snug mt-0.5">
+                {activePrenatalModule ? activePrenatalModule.subtitle : activeSequence.badge}
+              </p>
+            </div>
+            {activePrenatalModule && (
+              <button
+                type="button"
+                onClick={() => onTogglePrenatalDone(activePrenatalModule.id)}
+                className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full flex-shrink-0"
+                style={{
+                  background: completedPrenatalIds.includes(activePrenatalModule.id) ? '#3EA37D' : '#FFFFFF',
+                  color: completedPrenatalIds.includes(activePrenatalModule.id) ? '#FFFFFF' : '#7A6F7D',
+                  border: completedPrenatalIds.includes(activePrenatalModule.id) ? 'none' : '1.2px solid #DFD2DC',
+                }}
+              >
+                {completedPrenatalIds.includes(activePrenatalModule.id)
+                  ? '✓ Đã học xong'
+                  : 'Đánh dấu đã học bài này'}
+              </button>
+            )}
+          </div>
+          </div>
 
           {/* HỘP MÃ KÍNH VR 6 SỐ DUY NHẤT TRONG TOÀN APP */}
           <div className="baloom-card baloom-surface p-4 border border-[#E6EFF6] space-y-3">
@@ -464,6 +484,11 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                   <span className="font-mali text-xs font-bold text-[#C95A8A]">
                     Buổi tập VR #{vrSession.claimCode} · {vrSession.totalSeconds}s
                   </span>
+                  {OFFLINE_DEMO_VR_SESSIONS[vrSession.claimCode] && (
+                    <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#8A5A00] border border-[#F0D79A]">
+                      Kết quả minh họa (Mã mẫu)
+                    </span>
+                  )}
                   <span className="font-mali text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-[#EDF9F4] text-[#247A59]">
                     Phản xạ {vrSession.reactionSeconds}s
                   </span>
@@ -494,7 +519,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                         }}
                         className="font-mali text-[11px] font-bold px-3 py-1 rounded-full bg-[#FFF0F6] text-[#C95A8A] border border-[#F3C5DA]"
                       >
-                        Lặp bước này trên 3D ↑
+                        Ôn bước này trên 3D ↑
                       </button>
                       {!isPregnancy && (
                         <button
@@ -596,11 +621,10 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
             />
             <div className="min-w-0">
               <div className="font-mali text-xs font-bold text-[#C95A8A]">
-                Học trước lúc bình tĩnh — Không cuống khi gặp chuyện
+                Học lúc bình tĩnh – Không cuống khi gặp chuyện
               </div>
               <p className="text-[11px] baloom-subtext text-[#6C6170] leading-snug mt-0.5">
-                Xem 3 ý cốt lõi bằng hình và trả lời đúng 1 câu hỏi tình huống để đánh dấu{' '}
-                <strong>✓ Đã luyện ({doneDrillsCount}/{drillCards.length})</strong>.
+                Ghi nhớ 3 quy tắc cốt lõi và trả lời 1 câu hỏi nhanh.
               </p>
             </div>
           </div>
@@ -616,6 +640,9 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                   onClick={() => {
                     setActiveDrillId(card.id);
                     setSelectedQuizIdx(null);
+                    window.setTimeout(() => {
+                      drillDetailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 30);
                   }}
                   className="font-mali p-2.5 rounded-2xl text-left border transition-all active:scale-95"
                   style={{
@@ -636,7 +663,11 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
           </div>
 
           {/* Thẻ bài học trực quan + Quiz 1 câu */}
-          <div key={currentDrill.id} className="baloom-card baloom-surface p-4 border-2 border-[#F0D9E6] space-y-3 panel-fade-in">
+          <div
+            key={currentDrill.id}
+            ref={drillDetailRef}
+            className="baloom-card baloom-surface p-4 border-2 border-[#F0D9E6] space-y-3 panel-fade-in scroll-mt-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-mali text-base font-bold text-[#352F36]">{currentDrill.title}</h3>
               {completedDrillIds.includes(currentDrill.id) && (
@@ -773,6 +804,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
           )}
 
           {/* Tranh hướng dẫn cắt thức ăn chống hóc cho bé ăn dặm */}
+          {showChokingCard && (
           <div className="baloom-card baloom-surface p-4 border border-[#EFE2EC] space-y-2.5">
             <div className="font-mali text-sm font-bold text-[#C95A8A]">
               Nguyên tắc cắt đồ ăn chống hóc (Từ 6 tháng – 3 tuổi)
@@ -787,6 +819,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
               Quả nho, cà chua bi, xúc xích phải <strong>bổ dọc làm tư</strong> (không cắt khoanh tròn). Tuyệt đối tránh các loại hạt cứng nguyên viên, thạch rau câu và bỏng ngô dưới 4 tuổi.
             </p>
           </div>
+          )}
         </div>
       )}
     </div>

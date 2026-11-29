@@ -4,7 +4,7 @@ import { getThemeTokens, IconMoonBaloom } from './BaloomIcons';
 
 interface BaloomHeaderProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   gender: GenderTheme;
   nightMode: boolean;
   onToggleNight: () => void;
@@ -64,24 +64,26 @@ export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
         </div>
 
         <div
-          className="text-right max-w-[70%] px-3.5 py-1.5 rounded-2xl shadow-xs backdrop-blur-xs"
+          className="text-right max-w-[72%] px-3.5 py-1.5 rounded-2xl shadow-xs backdrop-blur-xs"
           style={{
             background: nightMode ? 'rgba(22, 29, 46, 0.88)' : 'rgba(255, 253, 250, 0.92)',
             border: nightMode ? '1px solid rgba(116, 144, 196, 0.35)' : '1px solid rgba(235, 141, 181, 0.35)',
           }}
         >
           <h1
-            className="font-mali text-lg sm:text-[19px] font-bold leading-tight truncate"
+            className="font-mali text-lg sm:text-[19px] font-bold leading-tight"
             style={{ color: nightMode ? '#F5F8FF' : '#332836' }}
           >
             {title}
           </h1>
-          <p
-            className="font-quicksand text-[11px] font-bold mt-0.5 leading-tight truncate"
-            style={{ color: nightMode ? '#B9C7E2' : '#65556A' }}
-          >
-            {subtitle}
-          </p>
+          {subtitle ? (
+            <p
+              className="font-quicksand text-[11px] font-bold mt-0.5 leading-tight"
+              style={{ color: nightMode ? '#B9C7E2' : '#65556A' }}
+            >
+              {subtitle}
+            </p>
+          ) : null}
         </div>
       </div>
     </header>
