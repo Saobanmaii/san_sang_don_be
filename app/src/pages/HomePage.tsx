@@ -13,7 +13,9 @@ import {
   getBabyKey,
   getTodayActivitySummary,
   localDateKey,
+  undoLastActivity,
 } from '../data/activityTracker';
+import type { TimelineCategory } from '../data/timelineEngine';
 import { getDrillCardsForStage } from '../data/smartLookupEngine';
 
 interface HomePageProps {
@@ -54,7 +56,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
 }) => {
   const t = getThemeTokens(profile.babyGender);
-  const [quickNotice, setQuickNotice] = useState<{ noun: string; time: string } | null>(null);
+  const [quickNotice, setQuickNotice] = useState<{
+    cat: TimelineCategory;
+    noun: string;
+    time: string;
+    detail: string;
+  } | null>(null);
 
   const babyKey = useMemo(
     () => getBabyKey(profile.babyName, profile.babyBirthDate),
@@ -76,7 +83,20 @@ export const HomePage: React.FC<HomePageProps> = ({
     onLogActivity(type);
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    setQuickNotice({ noun, time });
+    const cat: TimelineCategory = type === 'sleep' ? 'sleep' : type === 'diaper' ? 'diaper' : 'feed';
+    const nextCount = (summary.counts[type] || 0) + 1;
+    const detail =
+      type === 'feed'
+        ? `Cữ #${nextCount} hôm nay — Đã dời dự kiến cữ bú kế tiếp sang ~2–3 giờ nữa`
+        : type === 'sleep'
+          ? `Giấc #${nextCount} hôm nay — Đã tính lại khung giờ giấc ngủ ngắn tiếp theo`
+          : `Lần thay #${nextCount} hôm nay — Đã dời mốc kiểm tra tã tiếp theo sang ~2–3 giờ nữa`;
+    setQuickNotice({ cat, noun, time, detail });
+  };
+
+  const handleUndoQuickLog = () => {
+    undoLastActivity(babyKey);
+    setQuickNotice(null);
   };
 
   const handleToggleVitaminD = () => {
@@ -147,14 +167,23 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {quickNotice && (
-            <p className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] text-[11.5px] font-semibold text-[#247A59] leading-snug panel-fade-in">
-              ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} — Lịch bên dưới đã tự cập nhật
-            </p>
+            <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2 panel-fade-in">
+              <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
+                ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} ({quickNotice.detail})
+              </p>
+              <button
+                type="button"
+                onClick={handleUndoQuickLog}
+                className="font-mali text-[11px] font-bold text-[#C62849] bg-white px-2.5 py-0.5 rounded-full border border-[#F2C5D1] flex-shrink-0"
+              >
+                Hoàn tác
+              </button>
+            </div>
           )}
         </div>
       </div>
 
-      {/* 2. TIMELINE LỊCH TRÌNH HÔM NAY & NHỊP SINH HOẠT MỤC TIÊU THEO TUỔI BÉ (THAY HOÀN TOÀN +1/+1) */}
+      {/* 2. TIMELINE LỊCH TRÌNH HÔM NAY & NHỊP SINH HOẠT MỤC TIÊU THEO TUỔI BÉ */}
       <TimelineCard
         stage="POSTPARTUM"
         babyKey={babyKey}
@@ -162,6 +191,15 @@ export const HomePage: React.FC<HomePageProps> = ({
         pregnancyWeek={40}
         gender={profile.babyGender}
         lastFeedMinutesAgo={summary.lastFeedMinutesAgo}
+        lastSleepMinutesAgo={summary.lastSleepMinutesAgo}
+        lastDiaperMinutesAgo={summary.lastDiaperMinutesAgo}
+        activityCounts={{
+          feed: summary.counts.feed || 0,
+          sleep: summary.counts.sleep || 0,
+          diaper: summary.counts.diaper || 0,
+        }}
+        recentlyLoggedCat={quickNotice?.cat ?? null}
+        onUndoLastActivity={handleUndoQuickLog}
         vitaminDTime={profile.vitaminDTime || '08:00'}
         vitaminDTakenToday={vitaminDTakenToday}
         onMarkFeedLogged={() => onLogActivity('feed')}

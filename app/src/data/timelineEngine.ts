@@ -60,6 +60,9 @@ export interface TodayTimelineParams {
   ageWeeks: number;
   pregnancyWeek: number;
   lastFeedMinutesAgo: number | null;
+  lastSleepMinutesAgo?: number | null;
+  lastDiaperMinutesAgo?: number | null;
+  activityCounts?: { feed: number; sleep: number; diaper: number };
   vitaminDTime: string;
   vitaminDTakenToday: boolean;
 }
@@ -325,18 +328,21 @@ function buildPostpartumAuto(p: TodayTimelineParams, now: Date): AutoTask[] {
       end = round5(lastMin + r.feedMaxMin);
       const agoH = Math.floor(p.lastFeedMinutesAgo / 60);
       const agoM = p.lastFeedMinutesAgo % 60;
-      subtitle = `Cữ trước cách đây ${agoH > 0 ? `${agoH} giờ ` : ''}${agoM} phút. Đây chỉ là khoảng dự kiến — bé đói sớm thì cho bú sớm.`;
+      const agoText = p.lastFeedMinutesAgo === 0 ? 'vừa xong' : `cách đây ${agoH > 0 ? `${agoH} giờ ` : ''}${agoM} phút`;
+      const feedCount = p.activityCounts?.feed ?? 0;
+      const countPrefix = feedCount > 0 ? `Đã ghi ${feedCount} cữ bú hôm nay (cữ gần nhất ${agoText}). ` : `Cữ trước ${agoText}. `;
+      subtitle = `${countPrefix}Đây là khoảng giờ dự kiến cho cữ tới — bé đói sớm thì cho bú sớm.`;
       if (start < nowMin && end >= nowMin) {
-        subtitle = 'Đã tới khoảng giờ bú. Quan sát dấu hiệu đói: mút tay, chép miệng, quay đầu tìm vú.';
+        subtitle = `${countPrefix}Đã tới khoảng giờ bú. Quan sát dấu hiệu đói: mút tay, chép miệng, quay đầu tìm vú.`;
       } else if (end < nowMin) {
         start = round5(nowMin);
         end = start + 15;
-        subtitle = 'Đã quá khoảng giờ bú dự kiến. Cho bé bú ngay nếu bé thức; bé dưới 2 tuần không nên để quá 3–4 giờ chưa bú.';
+        subtitle = `${countPrefix}Đã quá khoảng giờ bú dự kiến. Cho bé bú ngay nếu bé thức.`;
       }
     } else {
       start = round5(nowMin);
       end = round5(nowMin + r.feedMinMin);
-      subtitle = 'Chưa ghi cữ bú gần nhất. Bú theo nhu cầu — ghi lại cữ bú để app ước tính chính xác hơn.';
+      subtitle = 'Chưa ghi cữ bú gần nhất. Bú theo nhu cầu — bấm "+ Ghi vừa bú" ở trên để tự tính cữ kế tiếp.';
     }
     const hmStart = minutesToHm(start);
     tasks.push({
@@ -387,21 +393,35 @@ function buildPostpartumAuto(p: TodayTimelineParams, now: Date): AutoTask[] {
       });
     }
   } else {
+    const sleepMins = p.lastSleepMinutesAgo ?? null;
     const base =
-      p.lastFeedMinutesAgo !== null && p.lastFeedMinutesAgo >= 0 && p.lastFeedMinutesAgo < r.awakeMaxMin
-        ? nowMin - p.lastFeedMinutesAgo
-        : nowMin;
+      sleepMins !== null && sleepMins >= 0 && sleepMins < r.awakeMaxMin
+        ? nowMin - sleepMins
+        : p.lastFeedMinutesAgo !== null && p.lastFeedMinutesAgo >= 0 && p.lastFeedMinutesAgo < r.awakeMaxMin
+          ? nowMin - p.lastFeedMinutesAgo
+          : nowMin;
     let start = round5(base + r.awakeMinMin);
     let end = round5(base + r.awakeMaxMin);
     if (end < nowMin) {
       start = round5(nowMin);
       end = start + 15;
     }
+    const sleepCount = p.activityCounts?.sleep ?? 0;
+    const sleepAgoText =
+      sleepMins !== null
+        ? sleepMins === 0
+          ? 'vừa xong'
+          : `${sleepMins} phút trước`
+        : null;
+    const sleepPrefix =
+      sleepCount > 0 && sleepAgoText
+        ? `Đã ghi ${sleepCount} giấc ngủ hôm nay (gần nhất ${sleepAgoText}). `
+        : '';
     tasks.push({
       id: 'auto-nap-next',
       stage,
       title: 'Giấc ngủ ngắn tiếp theo',
-      subtitle: `Bé tuổi này thường thức ${Math.round(r.awakeMinMin)}–${Math.round(r.awakeMaxMin)} phút rồi buồn ngủ. Để ý ngáp, dụi mắt, nhìn xa xăm.`,
+      subtitle: `${sleepPrefix}Bé tuổi này thường thức ${Math.round(r.awakeMinMin)}–${Math.round(r.awakeMaxMin)} phút rồi buồn ngủ. Để ý ngáp, dụi mắt, nhìn xa xăm.`,
       timeLabel: `Khoảng ${rangeLabel(start, end)}`,
       plannedTimeHm: minutesToHm(start),
       category: 'sleep',
@@ -425,23 +445,50 @@ function buildPostpartumAuto(p: TodayTimelineParams, now: Date): AutoTask[] {
     sortMin: vitMin,
   });
 
-  // 4) Thay tã kiểm tra (mỗi khung 3 giờ)
+  // 4) Thay tã kiểm tra (mỗi khung 2–3 giờ hoặc tính từ lần thay gần nhất)
   if (w < 104) {
+    const diaperMins = p.lastDiaperMinutesAgo ?? null;
+    const diaperCount = p.activityCounts?.diaper ?? 0;
     const block = Math.floor(nowMin / 180);
-    const diaperMin = Math.min(1439, round5(nowMin + 30));
+    let diaperStart: number;
+    let diaperEnd: number;
+    let timeLabel: string;
+    if (diaperMins !== null && diaperMins >= 0) {
+      const lastD = nowMin - diaperMins;
+      diaperStart = round5(lastD + 120);
+      diaperEnd = round5(lastD + 180);
+      if (diaperEnd < nowMin) {
+        diaperStart = round5(nowMin);
+        diaperEnd = diaperStart + 30;
+      }
+      timeLabel = `Khoảng ${rangeLabel(diaperStart, diaperEnd)}`;
+    } else {
+      diaperStart = Math.min(1439, round5(nowMin + 30));
+      timeLabel = `Trước ${minutesToHm(Math.min(1439, (block + 1) * 180))}`;
+    }
+    const diaperAgoText =
+      diaperMins !== null
+        ? diaperMins === 0
+          ? 'vừa xong'
+          : `${diaperMins} phút trước`
+        : null;
+    const diaperPrefix =
+      diaperCount > 0 && diaperAgoText
+        ? `Đã thay ${diaperCount} tã hôm nay (gần nhất ${diaperAgoText}). `
+        : '';
     tasks.push({
       id: `auto-diaper-b${block}`,
       stage,
       title: 'Kiểm tra & thay tã',
       subtitle:
         w <= 6
-          ? 'Sau ngày thứ 5, bé bú đủ thường có ít nhất 6 tã ướt/ngày. Lau từ trước ra sau, để da khô thoáng.'
-          : 'Kiểm tra sau mỗi cữ bú hoặc khi bé thức dậy. Da đỏ thì để thoáng và bôi kem chống hăm.',
-      timeLabel: `Trước ${minutesToHm(Math.min(1439, (block + 1) * 180))}`,
-      plannedTimeHm: minutesToHm(diaperMin),
+          ? `${diaperPrefix}Sau ngày thứ 5, bé bú đủ thường có ít nhất 6 tã ướt/ngày. Lau từ trước ra sau, để da khô thoáng.`
+          : `${diaperPrefix}Kiểm tra sau mỗi cữ bú hoặc khi bé thức dậy. Da đỏ thì để thoáng và bôi kem chống hăm.`,
+      timeLabel,
+      plannedTimeHm: minutesToHm(diaperStart),
       category: 'diaper',
       isCustom: false,
-      sortMin: diaperMin,
+      sortMin: diaperStart,
     });
   }
 

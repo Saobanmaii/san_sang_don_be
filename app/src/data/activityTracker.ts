@@ -112,6 +112,7 @@ export function removeActivityLogById(entryId: string): void {
 export interface TodayActivitySummary {
   counts: Record<ActivityType, number>;
   lastFeedMinutesAgo: number | null;
+  lastSleepMinutesAgo: number | null;
   lastDiaperMinutesAgo: number | null;
   lastEntry: ActivityLogEntry | null;
   headline: string;
@@ -140,6 +141,7 @@ export function getTodayActivitySummary(babyKey: string, ageWeeks: number): Toda
   const nowMs = Date.now();
   // Ăn dặm cũng là một bữa: vừa ăn dặm xong thì không gợi ý "Bụng đói?"
   const lastFeed = [...all].reverse().find((e) => e.type === 'feed' || e.type === 'solid');
+  const lastSleep = [...all].reverse().find((e) => e.type === 'sleep');
   const lastDiaper = [...all].reverse().find((e) => e.type === 'diaper');
   const lastEntry = todayLogs.length > 0 ? todayLogs[todayLogs.length - 1] : null;
 
@@ -149,6 +151,7 @@ export function getTodayActivitySummary(babyKey: string, ageWeeks: number): Toda
     return mins <= STALE_MINUTES ? mins : null;
   };
   const lastFeedMinutesAgo = minutesAgo(lastFeed);
+  const lastSleepMinutesAgo = minutesAgo(lastSleep);
   const lastDiaperMinutesAgo = minutesAgo(lastDiaper);
 
   const feedWord = ageWeeks >= 52 || lastFeed?.type === 'solid' ? 'Bữa gần nhất' : 'Cữ bú cuối';
@@ -179,6 +182,7 @@ export function getTodayActivitySummary(babyKey: string, ageWeeks: number): Toda
   return {
     counts,
     lastFeedMinutesAgo,
+    lastSleepMinutesAgo,
     lastDiaperMinutesAgo,
     lastEntry,
     headline: parts.join(' · '),

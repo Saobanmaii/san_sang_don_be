@@ -385,7 +385,29 @@ dialog.baloom-dialog[open] {
   background: #f4f7fa;
   border: 1.5px solid #c7d1dc;
   border-radius: 14px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type='date'].baloom-input,
+input[type='time'].baloom-input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden;
+}
+
+input[type='date'].baloom-input::-webkit-date-and-time-value,
+input[type='time'].baloom-input::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.25rem;
 }
 
 .baloom-input:focus {

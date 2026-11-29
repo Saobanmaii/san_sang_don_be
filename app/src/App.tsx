@@ -655,27 +655,25 @@ export function App() {
                 </button>
 
                 {onboardChoice === 'PREGNANCY' && (
-                  <div className="mt-3.5 pt-3 border-t border-[#F4E6EE] space-y-2.5 panel-fade-in">
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
-                        Tên gọi của bé
-                        <input
-                          type="text"
-                          value={onboardName}
-                          onChange={(e) => setOnboardName(e.target.value)}
-                          className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
-                        />
-                      </label>
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
-                        Ngày dự sinh
-                        <input
-                          type="date"
-                          value={onboardDueDate}
-                          onChange={(e) => setOnboardDueDate(e.target.value)}
-                          className="baloom-input w-full mt-1 px-2.5 py-2 text-xs text-[#352F36]"
-                        />
-                      </label>
-                    </div>
+                  <div className="mt-3.5 pt-3 border-t border-[#F4E6EE] space-y-2.5 panel-fade-in overflow-hidden">
+                    <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
+                      Tên gọi của bé
+                      <input
+                        type="text"
+                        value={onboardName}
+                        onChange={(e) => setOnboardName(e.target.value)}
+                        className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
+                      />
+                    </label>
+                    <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
+                      Ngày dự sinh
+                      <input
+                        type="date"
+                        value={onboardDueDate}
+                        onChange={(e) => setOnboardDueDate(e.target.value)}
+                        className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
+                      />
+                    </label>
                     <button
                       type="button"
                       onClick={() => handleFinishOnboarding('PREGNANCY')}
@@ -715,9 +713,9 @@ export function App() {
                 </button>
 
                 {onboardChoice === 'POSTPARTUM' && (
-                  <div className="mt-3.5 pt-3 border-t border-[#E6F1F8] space-y-2.5 panel-fade-in">
+                  <div className="mt-3.5 pt-3 border-t border-[#E6F1F8] space-y-2.5 panel-fade-in overflow-hidden">
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
+                      <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
                         Tên gọi của bé
                         <input
                           type="text"
@@ -726,7 +724,7 @@ export function App() {
                           className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
                         />
                       </label>
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
+                      <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
                         Cân nặng (kg)
                         <input
                           type="number"
@@ -739,7 +737,7 @@ export function App() {
                         />
                       </label>
                     </div>
-                    <label className="block text-[11px] font-bold text-[#6A5F6E]">
+                    <label className="block min-w-0 overflow-hidden text-[11px] font-bold text-[#6A5F6E]">
                       Ngày sinh của bé
                       <input
                         type="date"
@@ -1220,30 +1218,18 @@ export function App() {
                 </p>
               </div>
 
-              <label className="block text-xs font-bold text-[#5E5462]">
-                Tên gọi của bé
-                <input
-                  type="text"
-                  value={birthName}
-                  onChange={(e) => setBirthName(e.target.value)}
-                  className="baloom-input w-full mt-1 px-3 py-2 text-sm text-[#352F36]"
-                  required
-                />
-              </label>
-
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-bold text-[#5E5462]">
-                  Ngày sinh
+                <label className="block min-w-0 text-xs font-bold text-[#5E5462]">
+                  Tên gọi của bé
                   <input
-                    type="date"
-                    value={birthDate}
-                    max={localDateKey(new Date())}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className="baloom-input w-full mt-1 px-2.5 py-2 text-xs text-[#352F36]"
+                    type="text"
+                    value={birthName}
+                    onChange={(e) => setBirthName(e.target.value)}
+                    className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
                     required
                   />
                 </label>
-                <label className="block text-xs font-bold text-[#5E5462]">
+                <label className="block min-w-0 text-xs font-bold text-[#5E5462]">
                   Cân nặng lúc sinh (kg)
                   <input
                     type="number"
@@ -1256,6 +1242,18 @@ export function App() {
                   />
                 </label>
               </div>
+
+              <label className="block min-w-0 overflow-hidden text-xs font-bold text-[#5E5462]">
+                Ngày sinh
+                <input
+                  type="date"
+                  value={birthDate}
+                  max={localDateKey(new Date())}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
+                  required
+                />
+              </label>
 
               <div className="flex gap-2 pt-1">
                 <button
@@ -1314,9 +1312,9 @@ export function App() {
               </div>
 
               {!profileModalFocusContacts && (
-                <div className="space-y-2.5 pb-3 border-b border-[#F2E6ED]">
+                <div className="space-y-2.5 pb-3 border-b border-[#F2E6ED] overflow-hidden">
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="text-[11px] font-bold text-[#6A5F6E]">
+                    <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
                       Tên gọi của bé
                       <input
                         type="text"
@@ -1325,30 +1323,8 @@ export function App() {
                         className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
                       />
                     </label>
-                    {isPregnancy ? (
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
-                        Ngày dự sinh
-                        <input
-                          type="date"
-                          value={profile.dueDate || defaultDueDateIso(profile.pregnancyWeek)}
-                          onChange={(e) => {
-                            const nextIso = e.target.value;
-                            if (!nextIso) return;
-                            const parts = nextIso.split('-').map(Number);
-                            const due = new Date(parts[0], parts[1] - 1, parts[2]);
-                            const now = new Date();
-                            const diffDays = Math.round(
-                              (due.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-                                (1000 * 60 * 60 * 24)
-                            );
-                            const w = Math.min(42, Math.max(4, Math.floor((280 - diffDays) / 7)));
-                            handleUpdateProfile({ dueDate: nextIso, pregnancyWeek: w });
-                          }}
-                          className="baloom-input w-full mt-1 px-2.5 py-2 text-xs text-[#352F36]"
-                        />
-                      </label>
-                    ) : (
-                      <label className="text-[11px] font-bold text-[#6A5F6E]">
+                    {!isPregnancy && (
+                      <label className="block min-w-0 text-[11px] font-bold text-[#6A5F6E]">
                         Cân nặng (kg)
                         <input
                           type="number"
@@ -1367,8 +1343,30 @@ export function App() {
                     )}
                   </div>
 
-                  {!isPregnancy && (
-                    <label className="block text-[11px] font-bold text-[#6A5F6E]">
+                  {isPregnancy ? (
+                    <label className="block min-w-0 overflow-hidden text-[11px] font-bold text-[#6A5F6E]">
+                      Ngày dự sinh
+                      <input
+                        type="date"
+                        value={profile.dueDate || defaultDueDateIso(profile.pregnancyWeek)}
+                        onChange={(e) => {
+                          const nextIso = e.target.value;
+                          if (!nextIso) return;
+                          const parts = nextIso.split('-').map(Number);
+                          const due = new Date(parts[0], parts[1] - 1, parts[2]);
+                          const now = new Date();
+                          const diffDays = Math.round(
+                            (due.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+                              (1000 * 60 * 60 * 24)
+                          );
+                          const w = Math.min(42, Math.max(4, Math.floor((280 - diffDays) / 7)));
+                          handleUpdateProfile({ dueDate: nextIso, pregnancyWeek: w });
+                        }}
+                        className="baloom-input w-full mt-1 px-3 py-2 text-xs text-[#352F36]"
+                      />
+                    </label>
+                  ) : (
+                    <label className="block min-w-0 overflow-hidden text-[11px] font-bold text-[#6A5F6E]">
                       Ngày sinh của bé
                       <input
                         type="date"

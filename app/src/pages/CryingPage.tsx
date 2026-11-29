@@ -247,21 +247,35 @@ export const CryingPage: React.FC<CryingPageProps> = ({
 
       {/* 3. KIỂM TRA NHANH 6 NGUYÊN NHÂN BẰNG THẺ HÌNH TRỰC QUAN (ÍT CHỮ, DỄ NHÌN TRONG ĐÊM!) */}
       <div className="baloom-card baloom-surface p-4 border border-[#F0DFEB] space-y-3">
-        <div className="flex items-center gap-3">
-          <SmartIllustration
-            src="/images/app/baloom/cry-check-6cards.png"
-            fallbackSrc="/images/app/baloom/baloom-baby-check.png"
-            alt="Kiểm tra nhanh bé khóc"
-            className="w-20 h-16 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E5ED] flex-shrink-0"
-          />
-          <div>
-            <h3 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
-              Chạm kiểm tra nhanh 6 lý do hay gặp
-            </h3>
-            <p className="text-[11px] baloom-subtext text-[#736877]">
-              Bấm <strong>Có</strong> để xem ngay 2 bước dỗ, hoặc <strong>Không</strong> để loại trừ.
-            </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <SmartIllustration
+              src="/images/app/baloom/cry-check-6cards.png"
+              fallbackSrc="/images/app/baloom/baloom-baby-check.png"
+              alt="Kiểm tra nhanh bé khóc"
+              className="w-16 h-14 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E5ED] flex-shrink-0"
+            />
+            <div className="min-w-0">
+              <h3 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
+                Chạm kiểm tra nhanh 6 lý do hay gặp
+              </h3>
+              <p className="text-[11px] baloom-subtext text-[#736877]">
+                Bấm <strong>Có</strong> để xem 2 bước dỗ (bấm lại lần nữa để đóng).
+              </p>
+            </div>
           </div>
+          {Object.keys(answers).length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setAnswers({});
+                setShowHeadToToe(false);
+              }}
+              className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F4EDF2] text-[#6B606E] flex-shrink-0"
+            >
+              Đặt lại
+            </button>
+          )}
         </div>
 
         {activitySummary.suggestHungryFirst && activitySummary.lastFeedMinutesAgo !== null && (
@@ -300,7 +314,14 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                   <div className="flex items-center gap-1 flex-shrink-0">
                     <button
                       type="button"
-                      onClick={() => setAnswers((prev) => ({ ...prev, [cause.id]: 'yes' }))}
+                      onClick={() =>
+                        setAnswers((prev) => {
+                          const next = { ...prev };
+                          if (next[cause.id] === 'yes') delete next[cause.id];
+                          else next[cause.id] = 'yes';
+                          return next;
+                        })
+                      }
                       className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full transition-all"
                       style={{
                         background: isYes ? '#EB8DB5' : '#FFFFFF',
@@ -308,11 +329,18 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                         border: '1.2px solid #F2BDD4',
                       }}
                     >
-                      Có
+                      {isYes ? 'Có ▴' : 'Có'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAnswers((prev) => ({ ...prev, [cause.id]: 'no' }))}
+                      onClick={() =>
+                        setAnswers((prev) => {
+                          const next = { ...prev };
+                          if (next[cause.id] === 'no') delete next[cause.id];
+                          else next[cause.id] = 'no';
+                          return next;
+                        })
+                      }
                       className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full transition-all"
                       style={{
                         background: isNo ? '#4A997C' : '#FFFFFF',
@@ -320,30 +348,45 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                         border: '1.2px solid #D5E5DF',
                       }}
                     >
-                      Không
+                      {isNo ? 'Không ✕' : 'Không'}
                     </button>
                   </div>
                 </div>
 
                 {/* Xử lý ngắn gọn 2 ý khi chọn Có */}
                 {isYes && (
-                  <div className="rounded-xl p-2.5 bg-white border border-[#F3D2E2] space-y-1.5 text-xs panel-fade-in">
+                  <div className="rounded-xl p-2.5 bg-white border border-[#F3D2E2] space-y-2 text-xs panel-fade-in">
                     <ul className="list-disc pl-4 space-y-0.5 font-semibold text-[#473E4B]">
                       {cause.actions.map((act) => (
                         <li key={act}>{act}</li>
                       ))}
                     </ul>
-                    {cause.pose3dId && (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      {cause.pose3dId ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpen3D(cause.id === 'burp' ? 'bicycle_legs' : cause.pose3dId!)
+                          }
+                          className="font-mali text-[11px] font-bold px-3 py-1 rounded-full bg-[#EBF6FC] text-[#357CA3]"
+                        >
+                          Xem hướng dẫn tay 3D →
+                        </button>
+                      ) : <span />}
                       <button
                         type="button"
                         onClick={() =>
-                          onOpen3D(cause.id === 'burp' ? 'bicycle_legs' : cause.pose3dId!)
+                          setAnswers((prev) => {
+                            const next = { ...prev };
+                            delete next[cause.id];
+                            return next;
+                          })
                         }
-                        className="font-mali text-[11px] font-bold px-3 py-1 rounded-full bg-[#EBF6FC] text-[#357CA3]"
+                        className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F4EDF2] text-[#6B606E]"
                       >
-                        Xem hướng dẫn tay 3D →
+                        Đóng hướng dẫn ▴
                       </button>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>

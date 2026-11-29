@@ -19,6 +19,11 @@ interface TimelineCardProps {
   pregnancyWeek: number;
   gender: GenderTheme;
   lastFeedMinutesAgo: number | null;
+  lastSleepMinutesAgo?: number | null;
+  lastDiaperMinutesAgo?: number | null;
+  activityCounts?: { feed: number; sleep: number; diaper: number };
+  recentlyLoggedCat?: TimelineCategory | null;
+  onUndoLastActivity?: () => void;
   vitaminDTime: string;
   vitaminDTakenToday: boolean;
   onMarkFeedLogged?: () => void;
@@ -52,6 +57,11 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
   pregnancyWeek,
   gender,
   lastFeedMinutesAgo,
+  lastSleepMinutesAgo,
+  lastDiaperMinutesAgo,
+  activityCounts,
+  recentlyLoggedCat,
+  onUndoLastActivity,
   vitaminDTime,
   vitaminDTakenToday,
   onMarkFeedLogged,
@@ -80,10 +90,25 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         ageWeeks,
         pregnancyWeek,
         lastFeedMinutesAgo,
+        lastSleepMinutesAgo,
+        lastDiaperMinutesAgo,
+        activityCounts,
         vitaminDTime,
         vitaminDTakenToday,
       }),
-    [stage, babyKey, ageWeeks, pregnancyWeek, lastFeedMinutesAgo, vitaminDTime, vitaminDTakenToday, tickRev]
+    [
+      stage,
+      babyKey,
+      ageWeeks,
+      pregnancyWeek,
+      lastFeedMinutesAgo,
+      lastSleepMinutesAgo,
+      lastDiaperMinutesAgo,
+      activityCounts,
+      vitaminDTime,
+      vitaminDTakenToday,
+      tickRev,
+    ]
   );
 
   const routineGuide = useMemo(
@@ -91,7 +116,18 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
     [stage, ageWeeks]
   );
 
-  const visibleItems = showAllItems ? timeline.upcoming : timeline.upcoming.slice(0, COLLAPSED_COUNT);
+  // Khi người dùng vừa bấm "+ Ghi vừa bú / ngủ / thay tã", đưa luôn mục vừa được cập nhật giờ lên vị trí thấy ngay!
+  const visibleItems = useMemo(() => {
+    if (showAllItems) return timeline.upcoming;
+    const base = timeline.upcoming.slice(0, COLLAPSED_COUNT);
+    if (recentlyLoggedCat) {
+      const target = timeline.upcoming.find((it) => it.category === recentlyLoggedCat);
+      if (target && !base.some((it) => it.id === target.id)) {
+        return [base[0], target, ...base.slice(1, COLLAPSED_COUNT - 1)].filter(Boolean);
+      }
+    }
+    return base;
+  }, [showAllItems, timeline.upcoming, recentlyLoggedCat]);
 
   const handleToggleItem = (item: TimelineTaskItem) => {
     const nowDone = toggleTimelineTaskDone(babyKey, item.id);
@@ -187,18 +223,18 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <label className="text-[11px] font-bold text-[#625766]">
+          <div className="space-y-2 overflow-hidden">
+            <label className="block min-w-0 overflow-hidden text-[11px] font-bold text-[#625766]">
               Giờ nhắc
               <input
                 type="time"
                 value={newTime}
                 onChange={(e) => setNewTime(e.target.value)}
-                className="baloom-input w-full mt-1 px-2.5 py-1.5 text-xs text-[#352F36]"
+                className="baloom-input w-full mt-1 px-3 py-1.5 text-xs text-[#352F36]"
                 required
               />
             </label>
-            <label className="col-span-2 text-[11px] font-bold text-[#625766]">
+            <label className="block min-w-0 overflow-hidden text-[11px] font-bold text-[#625766]">
               Việc cần nhớ
               <input
                 type="text"
@@ -227,6 +263,35 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         </form>
       )}
 
+      {/* THANH TÓM TẮT SỐ LƯỢT ĐÃ GHI HÔM NAY (NẾU CÓ) */}
+      {stage === 'POSTPARTUM' &&
+        activityCounts &&
+        (activityCounts.feed > 0 || activityCounts.sleep > 0 || activityCounts.diaper > 0) && (
+          <div className="rounded-2xl px-3 py-2 bg-[#F4FAFE] border border-[#D4E8F5] flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold text-[#357CA3]">
+              <span>Hôm nay đã ghi:</span>
+              <span className="px-2 py-0.5 rounded-full bg-white border border-[#CBE2F2]">
+                Bú: {activityCounts.feed} cữ
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white border border-[#CBE2F2]">
+                Ngủ: {activityCounts.sleep} giấc
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white border border-[#CBE2F2]">
+                Tã: {activityCounts.diaper} lần
+              </span>
+            </div>
+            {onUndoLastActivity && (
+              <button
+                type="button"
+                onClick={onUndoLastActivity}
+                className="font-mali text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-white text-[#C62849] border border-[#F2C5D1]"
+              >
+                Hoàn tác
+              </button>
+            )}
+          </div>
+        )}
+
       {/* DANH SÁCH VIỆC SẮP TỚI (TICK 1 CHẠM + HẸN CHUÔNG ĐIỆN THOẠI .ICS) */}
       <div className="space-y-2">
         {timeline.upcoming.length === 0 && (
@@ -237,13 +302,16 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         )}
         {visibleItems.map((item, idx) => {
           const isNext = idx === 0;
+          const isJustUpdated = Boolean(recentlyLoggedCat && item.category === recentlyLoggedCat);
           return (
           <div
             key={item.id}
-            className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 ${
-              isNext
-                ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
-                : 'bg-[#FCFAF2] border border-[#EFE3EC]'
+            className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 transition-colors ${
+              isJustUpdated
+                ? 'bg-[#EDF9F4] border-2 border-[#7ED0AD] shadow-xs'
+                : isNext
+                  ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
+                  : 'bg-[#FCFAF2] border border-[#EFE3EC]'
             }`}
           >
             <button
@@ -255,11 +323,18 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
                 ✓
               </span>
               <div className="min-w-0">
-                {isNext && (
-                  <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white mb-1">
-                    VIỆC TIẾP THEO
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                  {isNext && (
+                    <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
+                      VIỆC TIẾP THEO
+                    </span>
+                  )}
+                  {isJustUpdated && (
+                    <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#247A59] text-white">
+                      ✓ VỪA CẬP NHẬT GIỜ
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
                     {item.timeLabel}
@@ -371,10 +446,14 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
           <button
             type="button"
             onClick={() => setShowRoutineGuide((v) => !v)}
-            className="font-mali text-xs font-bold text-[#468BB0] flex items-center justify-between w-full"
+            className="font-mali text-xs font-bold text-[#468BB0] text-left flex items-center justify-between gap-2 w-full"
           >
-            <span>Gợi ý nhịp sinh hoạt mục tiêu ({routineGuide.ageBandLabel})</span>
-            <span>{showRoutineGuide ? 'Ẩn ↑' : 'Xem khung mẫu ↓'}</span>
+            <span className="text-left leading-snug">
+              Nhịp sinh hoạt mục tiêu ({routineGuide.ageBandLabel})
+            </span>
+            <span className="whitespace-nowrap flex-shrink-0">
+              {showRoutineGuide ? 'Thu gọn ↑' : 'Xem mẫu ↓'}
+            </span>
           </button>
 
           {showRoutineGuide && (
