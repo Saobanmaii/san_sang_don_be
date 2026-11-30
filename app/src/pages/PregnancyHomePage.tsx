@@ -247,21 +247,56 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
         {checkupGroups.inWindow.map((c) => {
           const done = checkedCheckupIds.includes(c.id);
           return (
-            <div key={c.id} className="rounded-2xl p-3 bg-[#FFF5FA] border border-[#F3C4DC] space-y-1">
+            <div
+              key={c.id}
+              className={`timeline-card-box rounded-2xl p-3 space-y-1 ${
+                done
+                  ? 'bg-[#EDF9F4] border-[#7ED0AD] shadow-2xs'
+                  : 'bg-[#FFF5FA] border-[#F3C4DC]'
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
-                  Đang trong khung · {c.weekLabel}
+                <span
+                  className={`font-mali text-[10.5px] font-bold px-2.5 py-0.5 rounded-full transition-colors duration-300 ${
+                    done ? 'bg-[#2E9B73] text-white' : 'bg-[#EB8DB5] text-white'
+                  }`}
+                >
+                  {done ? `✓ Đã hoàn thành · ${c.weekLabel}` : `Đang trong khung · ${c.weekLabel}`}
                 </span>
                 <button
                   type="button"
+                  aria-pressed={done}
                   onClick={() => handleToggleCheckupDone(c.id)}
-                  className="font-mali text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-[#C95A8A] border border-[#F2C3D9]"
+                  className={`font-mali text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-all duration-200 active:scale-95 ${
+                    done
+                      ? 'bg-[#2E9B73] text-white border border-[#2E9B73] shadow-2xs check-circle-pop'
+                      : 'bg-white text-[#C95A8A] border border-[#F2C3D9]'
+                  }`}
                 >
-                  {done ? '✓ Đã thực hiện' : 'Đánh dấu xong'}
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                      done ? 'bg-white text-[#2E9B73]' : 'border border-[#EB8DB5] text-transparent'
+                    }`}
+                  >
+                    ✓
+                  </span>
+                  <span>{done ? 'Đã khám xong' : 'Đánh dấu xong'}</span>
                 </button>
               </div>
-              <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">{stripEnglishParen(c.title)}</div>
-              <p className="text-[11.5px] text-[#5D5361] leading-snug">{stripEnglishParen(c.detail)}</p>
+              <div
+                className={`font-mali text-xs font-bold pt-0.5 transition-colors duration-300 ${
+                  done ? 'text-[#1E6B50]' : 'text-[#352F36]'
+                }`}
+              >
+                {stripEnglishParen(c.title)}
+              </div>
+              <p
+                className={`text-[11.5px] leading-snug transition-colors duration-300 ${
+                  done ? 'text-[#3B7A62]' : 'text-[#5D5361]'
+                }`}
+              >
+                {stripEnglishParen(c.detail)}
+              </p>
             </div>
           );
         })}
