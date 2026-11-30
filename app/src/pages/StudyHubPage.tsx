@@ -36,6 +36,23 @@ interface StudyHubPageProps {
   onScrollToTop: () => void;
 }
 
+const VR_STEP_TITLE_VI: Record<string, string> = {
+  turn_prone: 'Bước 1: Đặt úp dọc cẳng tay, đầu thấp hơn ngực',
+  back_blows: 'Bước 2: 5 cái vỗ lưng giữa hai bả vai',
+  back_blow: 'Bước 2: 5 cái vỗ lưng giữa hai bả vai',
+  turn_supine: 'Bước 3: Kẹp 2 cẳng tay lật ngửa an toàn',
+  chest_thrusts: 'Bước 4: 5 cái ấn ngực bằng 2 ngón tay',
+  chest_thrust: 'Bước 4: 5 cái ấn ngực bằng 2 ngón tay',
+};
+
+const VR_ZONE_STEP_LABEL: Record<string, { label: string; stepIndex: number }> = {
+  head_tilt: { label: 'Bước 1 (Đỡ hàm & hạ đầu thấp hơn ngực)', stepIndex: 0 },
+  back_zone: { label: 'Bước 2 (Điểm vỗ lưng giữa 2 bả vai)', stepIndex: 1 },
+  forearm_support: { label: 'Bước 3 (Kẹp 2 cẳng tay lật ngửa)', stepIndex: 2 },
+  chest_zone: { label: 'Bước 4 (Điểm ấn ngực 2 ngón tay)', stepIndex: 3 },
+  side_recovery: { label: 'Tư thế nằm nghiêng an toàn', stepIndex: 0 },
+};
+
 function resolveMilestoneIndexForAge(ageWeeks: number, total: number): number {
   if (total <= 1) return 0;
   if (ageWeeks <= 14) return 0;
@@ -127,15 +144,31 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
   const [previewMilestoneIdx, setPreviewMilestoneIdx] = useState<number | null>(null);
 
   // Kính VR state
-  const [codeDigits, setCodeDigits] = useState('');
+  const [codeDigits, setCodeDigits] = useState(() => vrSession?.claimCode ?? '');
   const [vrLoading, setVrLoading] = useState(false);
   const [vrError, setVrError] = useState<string | null>(null);
+  const [savedVrSessions, setSavedVrSessions] = useState<VrSessionDetail[]>([]);
   const [showAuthBox, setShowAuthBox] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (vrSession?.claimCode) {
+      setCodeDigits((prev) => (prev ? prev : vrSession.claimCode));
+    }
+  }, [vrSession?.claimCode]);
+
+  useEffect(() => {
+    if (user) {
+      void api.getMySessions().then(setSavedVrSessions).catch(() => {});
+    } else {
+      setSavedVrSessions([]);
+    }
+  }, [user, vrSession?.claimed]);
 
   useEffect(() => {
     setSubTab(initialSubTab);
@@ -196,6 +229,13 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
           throw err;
         }
       }
+      if (user && !detail.claimed) {
+        try {
+          detail = await api.claimVrSession(detail.claimCode);
+        } catch {
+          // keep looked-up detail if offline sample
+        }
+      }
       onVrSessionChange(detail);
     } catch (err) {
       setVrError(err instanceof Error ? err.message : 'Chưa tìm thấy mã buổi tập này.');
@@ -226,6 +266,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthNotice(null);
     try {
       const res =
         authMode === 'register'
@@ -234,13 +275,25 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
       setStoredToken(res.token);
       onUserChange(res.user);
       if (vrSession && !vrSession.claimed) {
-        const claimed = await api.claimVrSession(vrSession.claimCode);
-        onVrSessionChange(claimed);
+        try {
+          const claimed = await api.claimVrSession(vrSession.claimCode);
+          onVrSessionChange(claimed);
+        } catch {
+          // ignore if offline sample
+        }
       }
       setShowAuthBox(false);
+      setAuthNotice('Đã đăng nhập & lưu sổ tay VR vào tài khoản của bạn!');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập.');
     }
+  };
+
+  const handleLogout = () => {
+    setStoredToken(null);
+    onUserChange(null);
+    setSavedVrSessions([]);
+    setAuthNotice(null);
   };
 
   const currentDrill = drillCards.find((d) => d.id === activeDrillId) ?? drillCards[0];
@@ -490,11 +543,36 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                       Sổ tay liên thông Kính thực tế ảo VR
                     </h3>
                     <p className="text-[11px] baloom-subtext text-[#736976]">
-                      Nhập 6 số sau buổi tập trên kính Quest để mở thẳng đúng bước tay còn vướng trên 3D
+                      Sau khi tập trên kính Meta Quest, kính tạo 1 mã 6 số. Nhập mã vào đây để nhận bảng phân tích thao tác &amp; mở đúng bước 3D cần ôn.
                     </p>
                   </div>
                   <BabyBunnySticker gender={gender} className="w-12 h-12 flex-shrink-0" />
                 </div>
+
+                {/* Trạng thái tài khoản đồng bộ sổ tay VR */}
+                {user ? (
+                  <div className="rounded-xl px-3 py-2 bg-[#EDF9F4] border border-[#B8E4D3] flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mali font-bold text-[#217856]">
+                        ✓ Tài khoản đồng bộ: {user.fullName}
+                      </span>
+                      <span className="text-[11px] text-[#3B7A62] block truncate">{user.email}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-[#5E5361] border border-[#D4E6DD] flex-shrink-0"
+                    >
+                      Đăng xuất
+                    </button>
+                  </div>
+                ) : null}
+
+                {authNotice && (
+                  <div className="rounded-xl px-3 py-2 bg-[#EDF9F4] border border-[#9ADBC0] text-xs font-semibold text-[#217856]">
+                    ✓ {authNotice}
+                  </div>
+                )}
 
                 <div className="flex gap-2">
                   <input
@@ -519,16 +597,29 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
 
                 <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                   <span className="text-[#857A88]">Mã mẫu thử ngay:</span>
-                  {(['482910', '251126'] as const).map((sample) => (
-                    <button
-                      key={sample}
-                      type="button"
-                      onClick={() => void lookupCode(sample)}
-                      className="font-mali font-bold px-2.5 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3] border border-[#C7E2F3]"
-                    >
-                      #{sample}
-                    </button>
-                  ))}
+                  {(
+                    [
+                      { code: '482910', hint: 'Có 1 bước cần sửa góc đầu' },
+                      { code: '251126', hint: 'Hoàn thành chuẩn 4/4 bước' },
+                    ] as const
+                  ).map((sample) => {
+                    const isCurrentSample = vrSession?.claimCode === sample.code;
+                    return (
+                      <button
+                        key={sample.code}
+                        type="button"
+                        onClick={() => void lookupCode(sample.code)}
+                        className="font-mali font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95"
+                        style={{
+                          background: isCurrentSample ? '#3E7FA3' : '#EBF6FC',
+                          color: isCurrentSample ? '#FFFFFF' : '#357CA3',
+                          borderColor: isCurrentSample ? '#3E7FA3' : '#C7E2F3',
+                        }}
+                      >
+                        #{sample.code} ({sample.hint})
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {vrError && (
@@ -541,7 +632,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                   <div className="rounded-2xl p-3.5 bg-[#FCFAF2] border border-[#EADBE5] space-y-2.5 panel-fade-in">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="font-mali text-xs font-bold text-[#C95A8A]">
-                        Buổi tập VR #{vrSession.claimCode} · {vrSession.totalSeconds}s
+                        Buổi tập VR #{vrSession.claimCode} · Tổng {vrSession.totalSeconds}s
                       </span>
                       {OFFLINE_DEMO_VR_SESSIONS[vrSession.claimCode] && (
                         <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#8A5A00] border border-[#F0D79A]">
@@ -553,115 +644,216 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                       </span>
                     </div>
 
-                    {vrSession.gentleNotes.map((note, idx) => (
-                      <div
-                        key={`${note.title}_${idx}`}
-                        className="rounded-xl p-2.5 bg-white border border-[#EFE2EC] space-y-1.5"
-                      >
-                        <div className="font-mali text-xs font-bold text-[#352F36]">{note.title}</div>
-                        <p className="text-[11.5px] text-[#5F5563] leading-snug">{note.detail}</p>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const resolved = resolveSequenceAndStep(note.pose3dId);
-                              const seq =
-                                availableSequences.find((s) => s.id === resolved.sequenceId) ??
-                                availableSequences[0];
-                              const zIdx = seq.steps.findIndex((st) => st.hotspotZone === note.hotspotZone);
-                              setSequenceId(seq.id);
-                              setStepIndex(zIdx >= 0 ? zIdx : resolved.stepIndex);
-                              setHighlightZone(note.hotspotZone);
-                              setPlayMode('loop_step');
-                              setIsPlaying(true);
-                              setIs3dDetailOpen(true);
-                              onScrollToTop();
-                            }}
-                            className="font-mali text-[11px] font-bold px-3 py-1 rounded-full bg-[#FFF0F6] text-[#C95A8A] border border-[#F3C5DA]"
-                          >
-                            Mở bài 3D ôn bước này →
-                          </button>
-                          {!isPregnancy && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenVrNoteOn3D(note.pose3dId, note.hotspotZone)}
-                              className="font-mali text-[11px] font-bold px-3 py-1 rounded-full bg-[#EBF6FC] text-[#357CA3]"
-                            >
-                              Mở trong SOS →
-                            </button>
-                          )}
+                    {/* Bảng kết quả 4 bước thao tác trên kính VR */}
+                    {vrSession.steps && vrSession.steps.length > 0 && (
+                      <div className="rounded-xl p-2.5 bg-white border border-[#EFE2EC] space-y-1.5">
+                        <div className="font-mali text-[11px] font-bold text-[#3E7FA3]">
+                          Chi tiết 4 bước thực hành trên kính VR:
+                        </div>
+                        <div className="space-y-1">
+                          {vrSession.steps.map((st) => {
+                            const hasErr = vrSession.errors?.some((e) => e.stepId === st.id || e.action === st.action);
+                            return (
+                              <div
+                                key={st.id}
+                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg"
+                                style={{
+                                  background: hasErr ? '#FFF7E8' : '#F6FCF9',
+                                  color: hasErr ? '#8A5A00' : '#216E50',
+                                }}
+                              >
+                                <span className="font-semibold truncate">
+                                  { hasErr ? '⚠ ' : '✓ ' }
+                                  {VR_STEP_TITLE_VI[st.id] ?? VR_STEP_TITLE_VI[st.action] ?? st.action}
+                                </span>
+                                <span className="font-mali font-bold flex-shrink-0">
+                                  {st.done}/{st.required} lần · {st.completedAtSecond}s
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
-                    ))}
-
-                    {!user && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAuthBox((v) => !v)}
-                        className="font-mali text-[11px] font-bold text-[#468BB0] underline"
-                      >
-                        {showAuthBox ? 'Ẩn đăng nhập' : 'Lưu vĩnh viễn sổ tay VR vào tài khoản (tuỳ chọn)'}
-                      </button>
                     )}
 
-                    {showAuthBox && !user && (
-                      <form onSubmit={handleAuthSubmit} className="space-y-2 pt-1 border-t border-[#EFE3EC]">
-                        <div className="flex gap-2 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setAuthMode('register')}
-                            className={`font-mali font-bold px-2.5 py-1 rounded-full ${
-                              authMode === 'register' ? 'bg-[#EB8DB5] text-white' : 'bg-white text-[#6A5F6E]'
-                            }`}
-                          >
-                            Tạo tài khoản
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAuthMode('login')}
-                            className={`font-mali font-bold px-2.5 py-1 rounded-full ${
-                              authMode === 'login' ? 'bg-[#EB8DB5] text-white' : 'bg-white text-[#6A5F6E]'
-                            }`}
-                          >
-                            Đăng nhập
-                          </button>
-                        </div>
-                        {authMode === 'register' && (
-                          <input
-                            type="text"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="Tên bố / mẹ"
-                            className="baloom-input w-full px-3 py-1.5 text-xs"
-                          />
-                        )}
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="Email"
-                            className="baloom-input px-3 py-1.5 text-xs"
-                            required
-                          />
-                          <input
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Mật khẩu (>=6 ký tự)"
-                            className="baloom-input px-3 py-1.5 text-xs"
-                            required
-                          />
-                        </div>
-                        {authError && <p className="text-[11px] text-[#C62849] font-semibold">{authError}</p>}
-                        <button
-                          type="submit"
-                          className="font-mali w-full py-2 rounded-full text-xs font-bold text-white"
-                          style={{ background: t.ctaGradient }}
+                    {/* Nhận xét & nút mở đúng bước 3D */}
+                    {vrSession.gentleNotes.map((note, idx) => {
+                      const isRemember = note.kind === 'remember';
+                      const zoneMeta = VR_ZONE_STEP_LABEL[note.hotspotZone];
+                      return (
+                        <div
+                          key={`${note.title}_${idx}`}
+                          className="rounded-xl p-2.5 bg-white border space-y-1.5"
+                          style={{
+                            borderColor: isRemember ? '#F3B8CD' : '#CBE8DC',
+                            background: isRemember ? '#FFF9FB' : '#FFFFFF',
+                          }}
                         >
-                          Lưu sổ tay VR
-                        </button>
-                      </form>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span
+                              className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full"
+                              style={{
+                                background: isRemember ? '#FFE6EF' : '#EDF9F4',
+                                color: isRemember ? '#C62849' : '#247A59',
+                              }}
+                            >
+                              {isRemember ? '⚠ Điểm cần ôn lại trên 3D' : '✓ Thao tác đã làm tốt'}
+                            </span>
+                          </div>
+                          <div className="font-mali text-xs font-bold text-[#352F36]">{note.title}</div>
+                          <p className="text-[11.5px] text-[#5F5563] leading-snug">{note.detail}</p>
+                          <div className="flex items-center gap-2 pt-0.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const resolved = resolveSequenceAndStep(
+                                  note.pose3dId === 'cradle_hold' ? 'choking_back_blow' : note.pose3dId
+                                );
+                                const seq =
+                                  availableSequences.find((s) => s.id === resolved.sequenceId) ??
+                                  availableSequences[0];
+                                const zIdx = seq.steps.findIndex((st) => st.hotspotZone === note.hotspotZone);
+                                setSequenceId(seq.id);
+                                setStepIndex(zIdx >= 0 ? zIdx : (zoneMeta?.stepIndex ?? resolved.stepIndex));
+                                setHighlightZone(note.hotspotZone);
+                                setPlayMode('loop_step');
+                                setIsPlaying(true);
+                                setIs3dDetailOpen(true);
+                                onScrollToTop();
+                              }}
+                              className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full border transition-all active:scale-95"
+                              style={{
+                                background: isRemember ? '#D9385A' : '#FFF0F6',
+                                color: isRemember ? '#FFFFFF' : '#C95A8A',
+                                borderColor: isRemember ? '#D9385A' : '#F3C5DA',
+                              }}
+                            >
+                              {zoneMeta
+                                ? `Mở 3D: ${zoneMeta.label} →`
+                                : 'Mở bài 3D Sơ cứu sặc sữa →'}
+                            </button>
+                            {!isPregnancy && isRemember && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenVrNoteOn3D(
+                                    note.pose3dId === 'cradle_hold' ? 'choking_back_blow' : note.pose3dId,
+                                    note.hotspotZone
+                                  )
+                                }
+                                className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#EBF6FC] text-[#357CA3]"
+                              >
+                                Mở trong trang SOS →
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Khối Tài khoản lưu sổ tay VR rõ ràng */}
+                    {user ? (
+                      <div className="rounded-xl p-2.5 bg-[#EDF9F4] border border-[#B8E4D3] text-[11px] text-[#216E50] space-y-1">
+                        <div className="font-mali font-bold">
+                          ✓ Buổi tập #{vrSession.claimCode} đã gắn với tài khoản {user.email}
+                        </div>
+                        {savedVrSessions.length > 1 && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            <span>Lịch sử đã lưu ({savedVrSessions.length}):</span>
+                            {savedVrSessions.map((sv) => (
+                              <button
+                                key={sv.claimCode}
+                                type="button"
+                                onClick={() => {
+                                  setCodeDigits(sv.claimCode);
+                                  onVrSessionChange(sv);
+                                }}
+                                className="font-mali font-bold px-2 py-0.5 rounded-full bg-white border border-[#A5DFC9] text-[#216E50]"
+                              >
+                                #{sv.claimCode}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pt-1 border-t border-[#EADBE5] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#6E6273]">
+                            Hiện sổ tay đang lưu tạm trên trình duyệt này.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAuthBox((v) => !v)}
+                            className="font-mali text-[11px] font-bold text-[#357CA3] underline flex-shrink-0"
+                          >
+                            {showAuthBox ? 'Đóng' : 'Đồng bộ qua tài khoản ▾'}
+                          </button>
+                        </div>
+
+                        {showAuthBox && (
+                          <form onSubmit={handleAuthSubmit} className="space-y-2 pt-1.5 panel-fade-in">
+                            <p className="text-[11px] text-[#6B5F70] leading-snug">
+                              Tạo tài khoản miễn phí giúp lưu lịch sử các buổi tập VR và hồ sơ của bé trên server để mở lại khi đổi điện thoại khác.
+                            </p>
+                            <div className="flex gap-2 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => setAuthMode('register')}
+                                className={`font-mali font-bold px-2.5 py-1 rounded-full ${
+                                  authMode === 'register' ? 'bg-[#EB8DB5] text-white' : 'bg-white text-[#6A5F6E]'
+                                }`}
+                              >
+                                Tạo tài khoản
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAuthMode('login')}
+                                className={`font-mali font-bold px-2.5 py-1 rounded-full ${
+                                  authMode === 'login' ? 'bg-[#EB8DB5] text-white' : 'bg-white text-[#6A5F6E]'
+                                }`}
+                              >
+                                Đăng nhập
+                              </button>
+                            </div>
+                            {authMode === 'register' && (
+                              <input
+                                type="text"
+                                value={fullName}
+                                onChange={(e) => setFullName(e.target.value)}
+                                placeholder="Tên bố / mẹ"
+                                className="baloom-input w-full px-3 py-1.5 text-xs"
+                              />
+                            )}
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="Email"
+                                className="baloom-input px-3 py-1.5 text-xs"
+                                required
+                              />
+                              <input
+                                type="password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Mật khẩu (>=6 ký tự)"
+                                className="baloom-input px-3 py-1.5 text-xs"
+                                required
+                              />
+                            </div>
+                            {authError && <p className="text-[11px] text-[#C62849] font-semibold">{authError}</p>}
+                            <button
+                              type="submit"
+                              className="font-mali w-full py-2 rounded-full text-xs font-bold text-white"
+                              style={{ background: t.ctaGradient }}
+                            >
+                              {authMode === 'register' ? 'Tạo tài khoản & Lưu buổi tập VR' : 'Đăng nhập & Đồng bộ'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

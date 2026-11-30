@@ -155,7 +155,7 @@ public class VrSessionService {
                     "Trong buổi tập vừa rồi bạn đã thực hiện trôi chảy " + completedSteps + "/" + s.getSteps().size()
                             + " bước và giữ tay vững khi thao tác với bé.",
                     "forearm_support",
-                    "cradle_hold"
+                    "choking_back_blow"
             ));
         }
 
