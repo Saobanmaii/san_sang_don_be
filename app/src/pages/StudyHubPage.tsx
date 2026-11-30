@@ -229,6 +229,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
     const clean = rawCode.replace(/\D/g, '').slice(0, 6);
     setCodeDigits(clean);
     if (clean.length < 6) {
+      onVrSessionChange(null);
       setVrError('Nhập đủ 6 chữ số hiện trên kính VR (hoặc bấm mã mẫu bên dưới).');
       return;
     }
@@ -255,6 +256,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
       onVrSessionChange(detail);
       setShowVrCodeSwap(false);
     } catch (err) {
+      onVrSessionChange(null);
       setVrError(err instanceof Error ? err.message : 'Chưa tìm thấy mã buổi tập này.');
     } finally {
       setVrLoading(false);
@@ -319,7 +321,14 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
           inputMode="numeric"
           maxLength={6}
           value={codeDigits}
-          onChange={(e) => setCodeDigits(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          onChange={(e) => {
+            const next = e.target.value.replace(/\D/g, '').slice(0, 6);
+            setCodeDigits(next);
+            if (vrError) setVrError(null);
+            if (vrSession && next !== vrSession.claimCode) {
+              onVrSessionChange(null);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void lookupCode(codeDigits);
           }}

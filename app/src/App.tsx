@@ -130,16 +130,6 @@ function loadLocalProfile(): LocalProfile {
   };
 }
 
-function loadStoredVrSession(): VrSessionDetail | null {
-  try {
-    const raw = localStorage.getItem(VR_SESSION_STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as VrSessionDetail;
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
 function computeAgeWeeks(birthDateIso: string): number {
   const parts = (birthDateIso || '').split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return 6;
@@ -160,7 +150,7 @@ function formatAgeLabel(ageWeeks: number): string {
 export function App() {
   const [profile, setProfile] = useState<LocalProfile>(loadLocalProfile);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [vrSession, setVrSession] = useState<VrSessionDetail | null>(loadStoredVrSession);
+  const [vrSession, setVrSession] = useState<VrSessionDetail | null>(null);
 
   // 2 bộ 5-slot đối xứng (4 Tab + Nút SOS ở giữa)
   const [activeTab, setActiveTab] = useState<NavTab>('home');
