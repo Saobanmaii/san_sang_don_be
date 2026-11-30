@@ -443,6 +443,30 @@ input[type='time'].baloom-input::-webkit-date-and-time-value {
   to { opacity: 1; transform: translateY(0); }
 }
 
+.notice-toast-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notice-toast-wrap.is-leaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  margin-top: 0 !important;
+  pointer-events: none;
+}
+
+.notice-toast-inner {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .animate-celebrate-pop {
     animation: celebratePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;

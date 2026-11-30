@@ -76,11 +76,20 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
   const [showCompleted, setShowCompleted] = useState(false);
   const [showAllItems, setShowAllItems] = useState(false);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
+  const [reminderLeaving, setReminderLeaving] = useState(false);
 
   useEffect(() => {
     if (!reminderNotice) return;
-    const timer = window.setTimeout(() => setReminderNotice(null), 4000);
-    return () => window.clearTimeout(timer);
+    setReminderLeaving(false);
+    const fadeTimer = window.setTimeout(() => setReminderLeaving(true), 3200);
+    const removeTimer = window.setTimeout(() => {
+      setReminderNotice(null);
+      setReminderLeaving(false);
+    }, 3650);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(removeTimer);
+    };
   }, [reminderNotice]);
 
   const [newTitle, setNewTitle] = useState('');
@@ -190,12 +199,16 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         </button>
       </div>
 
-      {/* BANNER XÁC NHẬN ĐẶT NHẮC (TỰ ẨN SAU 4 GIÂY) */}
+      {/* BANNER XÁC NHẬN ĐẶT NHẮC (MỜ DẦN VÀ THU GỌN ÊM ÁI KHÔNG GIẬT LAYOUT) */}
       {reminderNotice && (
-        <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] panel-fade-in">
-          <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
-            ✓ Đã đặt nhắc việc lúc {reminderNotice} — Bấm nút Chuông ở dòng nhắc để cài báo thức vào điện thoại
-          </p>
+        <div className={`notice-toast-wrap ${reminderLeaving ? 'is-leaving' : 'panel-fade-in'}`}>
+          <div className="notice-toast-inner">
+            <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3]">
+              <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
+                ✓ Đã đặt nhắc việc lúc {reminderNotice} — Bấm nút Chuông ở dòng nhắc để cài báo thức vào điện thoại
+              </p>
+            </div>
+          </div>
         </div>
       )}
 

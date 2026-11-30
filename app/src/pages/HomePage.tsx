@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ActivityType, LocalProfile, NavTab } from '../types';
 import {
   getThemeTokens,
@@ -62,6 +62,21 @@ export const HomePage: React.FC<HomePageProps> = ({
     time: string;
     detail: string;
   } | null>(null);
+  const [quickLeaving, setQuickLeaving] = useState(false);
+
+  useEffect(() => {
+    if (!quickNotice) return;
+    setQuickLeaving(false);
+    const fadeTimer = window.setTimeout(() => setQuickLeaving(true), 4200);
+    const removeTimer = window.setTimeout(() => {
+      setQuickNotice(null);
+      setQuickLeaving(false);
+    }, 4650);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(removeTimer);
+    };
+  }, [quickNotice]);
 
   const babyKey = useMemo(
     () => getBabyKey(profile.babyName, profile.babyBirthDate),
@@ -167,17 +182,21 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {quickNotice && (
-            <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2 panel-fade-in">
-              <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
-                ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} ({quickNotice.detail})
-              </p>
-              <button
-                type="button"
-                onClick={handleUndoQuickLog}
-                className="font-mali text-[11px] font-bold text-[#C62849] bg-white px-2.5 py-0.5 rounded-full border border-[#F2C5D1] flex-shrink-0"
-              >
-                Hoàn tác
-              </button>
+            <div className={`notice-toast-wrap ${quickLeaving ? 'is-leaving' : 'panel-fade-in'}`}>
+              <div className="notice-toast-inner">
+                <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2">
+                  <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
+                    ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} ({quickNotice.detail})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleUndoQuickLog}
+                    className="font-mali text-[11px] font-bold text-[#C62849] bg-white px-2.5 py-0.5 rounded-full border border-[#F2C5D1] flex-shrink-0"
+                  >
+                    Hoàn tác
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
