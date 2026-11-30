@@ -25,13 +25,6 @@ const CATEGORY_LABELS: { id: 'all' | FoodCategory; label: string }[] = [
   { id: 'medicine', label: 'Thuốc' },
 ];
 
-const SAMPLE_AI_FOOD_QUERIES = [
-  'Cá hồi áp chảo',
-  'Rau ngót sống',
-  'Nước dừa tươi',
-  'Ốc luộc sả',
-];
-
 export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
   pregnancyWeek,
   gender,
@@ -189,21 +182,6 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 {aiLoading ? 'Đang tra cứu...' : 'Tra cứu'}
               </button>
             </form>
-
-            {!query.trim() && (
-              <div className="grid grid-cols-2 gap-1.5">
-                {SAMPLE_AI_FOOD_QUERIES.map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => void handleAskFoodAi(sample)}
-                    className="w-full text-center font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-[#FCFAF2] text-[#5C5160] border border-[#EADCE5] active:scale-95"
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* KẾT QUẢ TƯ VẤN TỪ AI / KHO TRA CỨU THÔNG MINH */}
