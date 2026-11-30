@@ -47,6 +47,12 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
   const [groupFilter, setGroupFilter] = useState<ShopFilterTab>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'todo' | 'done'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+
+  const activeFilterCount = (groupFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+  const activeGroupLabel = GROUP_CHIPS.find((c) => c.id === groupFilter)?.label;
+  const activeStatusLabel =
+    statusFilter === 'todo' ? 'Còn thiếu' : statusFilter === 'done' ? 'Đã mua' : null;
 
   const normalizedQuery = useMemo(() => normalizeVn(searchQuery), [searchQuery]);
 
@@ -147,74 +153,152 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
         </ul>
       </details>
 
-      <div className="baloom-card baloom-surface p-3.5 border border-[#ECE0E9] space-y-2.5">
-        <div className="flex gap-2">
+      <div className="baloom-card baloom-surface p-3 border border-[#ECE0E9] space-y-2.5">
+        <div className="flex items-center gap-2">
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm nhanh không dấu: tã NB, nhiệt kế, túi ngủ..."
-            className="baloom-input flex-1 px-3 py-2 text-xs text-[#352F36]"
+            placeholder="Tìm nhanh: tã NB, nhiệt kế, túi ngủ..."
+            className="baloom-input flex-1 min-w-0 px-3 py-2 text-xs text-[#352F36]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="font-mali text-xs font-bold px-3 py-2 rounded-2xl bg-[#F4EDF2] text-[#6A5F6E]"
+              className="font-mali text-xs font-bold px-2.5 py-2 rounded-2xl bg-[#F4EDF2] text-[#6A5F6E] flex-shrink-0"
             >
               Xóa
             </button>
           )}
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((v) => !v)}
+            className="font-mali text-xs font-bold px-3 py-2 rounded-2xl border flex items-center gap-1.5 flex-shrink-0 transition-all active:scale-95"
+            style={{
+              background: showFilters || activeFilterCount > 0 ? '#4B96BD' : '#FCFAF2',
+              color: showFilters || activeFilterCount > 0 ? '#FFFFFF' : '#584E5C',
+              borderColor: showFilters || activeFilterCount > 0 ? 'transparent' : '#E7DAE4',
+            }}
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" d="M3 5h14M6 10h8M9 15h2" />
+            </svg>
+            <span>Lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            <span aria-hidden="true" className={`text-[10px] transition-transform ${showFilters ? 'rotate-180' : ''}`}>
+              ▾
+            </span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Loại đồ">
-          <span className="text-[11px] font-semibold text-[#7D7180]">Loại đồ:</span>
-          {GROUP_CHIPS.map((chip) => {
-            const active = groupFilter === chip.id;
-            return (
+        {/* Thanh trạng thái gọn 1 dòng + chip bộ lọc đang bật */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] px-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-[#7D7180]">
+              Hiện {filteredEssentials.length}/{SHOP_ESSENTIALS.length} món thiết yếu
+            </span>
+            {groupFilter !== 'all' && activeGroupLabel && (
               <button
-                key={chip.id}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setGroupFilter(chip.id)}
-                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full border transition-all active:scale-95"
-                style={{
-                  background: active ? '#4B96BD' : '#FCFAF2',
-                  color: active ? '#FFFFFF' : '#584E5C',
-                  borderColor: active ? 'transparent' : '#E7DAE4',
-                }}
+                onClick={() => setGroupFilter('all')}
+                className="font-mali font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3] border border-[#C9E3F3] flex items-center gap-1"
               >
-                {chip.label}
+                <span>{activeGroupLabel}</span>
+                <span aria-hidden="true">✕</span>
               </button>
-            );
-          })}
+            )}
+            {statusFilter !== 'all' && activeStatusLabel && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className="font-mali font-bold px-2 py-0.5 rounded-full bg-[#FFF0F6] text-[#C95A8A] border border-[#F2CEE0] flex items-center gap-1"
+              >
+                <span>{activeStatusLabel}</span>
+                <span aria-hidden="true">✕</span>
+              </button>
+            )}
+          </div>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setGroupFilter('all');
+                setStatusFilter('all');
+              }}
+              className="font-mali font-bold text-[#C95A8A] underline"
+            >
+              Bỏ lọc
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]" role="group" aria-label="Tình trạng">
-          <span className="text-[#7D7180] font-semibold">Tình trạng:</span>
-          {(
-            [
-              { id: 'all', label: 'Tất cả' },
-              { id: 'todo', label: 'Còn thiếu' },
-              { id: 'done', label: 'Đã mua' },
-            ] as const
-          ).map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              aria-pressed={statusFilter === st.id}
-              onClick={() => setStatusFilter(st.id)}
-              className={`font-mali font-bold px-2.5 py-0.5 rounded-full border ${
-                statusFilter === st.id
-                  ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
-                  : 'bg-white text-[#6C6170] border-[#E7DAE4]'
-              }`}
-            >
-              {st.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] font-semibold text-[#7D7180]">Đang hiện {filteredEssentials.length} món thiết yếu</p>
+        {/* Khung bộ lọc chỉ bung ra khi bấm nút Lọc */}
+        {showFilters && (
+          <div className="pt-2.5 border-t border-[#F0E5EC] space-y-2.5 panel-fade-in">
+            <div className="space-y-1.5" role="group" aria-label="Loại đồ">
+              <div className="text-[11px] font-bold text-[#6E6273]">Loại đồ</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {GROUP_CHIPS.map((chip) => {
+                  const active = groupFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setGroupFilter(chip.id)}
+                      className="font-mali text-xs font-bold px-3 py-1.5 rounded-xl border text-center transition-all active:scale-95"
+                      style={{
+                        background: active ? '#4B96BD' : '#FCFAF2',
+                        color: active ? '#FFFFFF' : '#584E5C',
+                        borderColor: active ? 'transparent' : '#E7DAE4',
+                      }}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5" role="group" aria-label="Tình trạng">
+              <div className="text-[11px] font-bold text-[#6E6273]">Tình trạng mua sắm</div>
+              <div className="grid grid-cols-3 gap-1.5 text-xs">
+                {(
+                  [
+                    { id: 'all', label: 'Tất cả' },
+                    { id: 'todo', label: 'Còn thiếu' },
+                    { id: 'done', label: 'Đã mua' },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    aria-pressed={statusFilter === st.id}
+                    onClick={() => setStatusFilter(st.id)}
+                    className={`font-mali font-bold py-1.5 px-2 rounded-xl border text-center transition-all active:scale-95 ${
+                      statusFilter === st.id
+                        ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
+                        : 'bg-white text-[#6C6170] border-[#E7DAE4]'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-0.5">
+              <button
+                type="button"
+                onClick={() => setShowFilters(false)}
+                className="font-mali text-[11.5px] font-bold px-3 py-1 rounded-full bg-[#F4EDF2] text-[#5E5361]"
+              >
+                Thu gọn bộ lọc ▴
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* THẺ GIẢI THÍCH NGAY KHI GÕ TÌM SỮA CÔNG THỨC / BÌNH BÚ (ĐIỂM CỘNG PHÁP LÝ NĐ 100!) */}
