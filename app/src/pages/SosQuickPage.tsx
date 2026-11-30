@@ -283,15 +283,13 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
                 <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
                   <IconPhoneCallBaloom className="w-3.5 h-3.5" />
                 </span>
-                <span className="min-w-0 leading-tight">
-                  <span className="flex items-center gap-1 min-w-0">
-                    <span className="text-xs font-bold truncate">Gọi {label.title}</span>
-                    {label.tag && (
-                      <span className="flex-shrink-0 text-[9.5px] font-bold px-1.5 py-px rounded-full bg-[#E6F8F0] text-[#1E7A58]">
-                        {label.tag}
-                      </span>
-                    )}
-                  </span>
+                <span className="min-w-0 flex-1 leading-tight space-y-0.5">
+                  <span className="block text-xs font-bold truncate">Gọi {label.title}</span>
+                  {label.tag && (
+                    <span className="inline-block max-w-full truncate text-[9.5px] font-bold px-1.5 py-px rounded-full bg-[#E6F8F0] text-[#1E7A58]">
+                      {label.tag}
+                    </span>
+                  )}
                   <span className="block text-[10.5px] text-[#457865] break-all">{c.phone}</span>
                 </span>
               </button>
