@@ -9,7 +9,6 @@ import {
   getHeadToToeChecks,
 } from '../data/cryingTriageData';
 import { formatMinutesAgo, getBabyKey, getTodayActivitySummary } from '../data/activityTracker';
-import { PARENT_EMOTION_CHECKIN, type EmotionLevelId } from '../data/smartLookupEngine';
 
 interface CryingPageProps {
   babyName: string;
@@ -55,7 +54,6 @@ export const CryingPage: React.FC<CryingPageProps> = ({
   activityVersion,
   onOpen3D,
   onOpenSos,
-  onOpenContactsModal,
 }) => {
   const t = getThemeTokens(gender);
   const [mixerState, setMixerState] = useState(() => soundEngine.getState());
@@ -66,21 +64,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
   const [showHeadToToe, setShowHeadToToe] = useState(false);
   const [temp, setTemp] = useState(37.1);
 
-  // Hỏi thăm cảm xúc bố mẹ mới (nhân văn, không còn cảm giác "bỏ đi")
-  const [selectedEmotion, setSelectedEmotion] = useState<EmotionLevelId | null>(null);
-  const [calmPauseSecLeft, setCalmPauseSecLeft] = useState<number | null>(null);
-
   useEffect(() => {
     return soundEngine.subscribe(() => setMixerState(soundEngine.getState()));
   }, []);
-
-  useEffect(() => {
-    if (calmPauseSecLeft === null || calmPauseSecLeft <= 0) return;
-    const id = window.setInterval(() => {
-      setCalmPauseSecLeft((s) => (s !== null && s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [calmPauseSecLeft]);
 
   const babyKey = useMemo(() => getBabyKey(babyName, babyBirthDate), [babyName, babyBirthDate]);
   const activitySummary = useMemo(
@@ -150,8 +136,6 @@ export const CryingPage: React.FC<CryingPageProps> = ({
   };
 
   const fever = getFeverVerdict();
-  const activeEmotion = PARENT_EMOTION_CHECKIN.options.find((o) => o.id === selectedEmotion) ?? null;
-  const formatMmSs = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   return (
     <div className="px-4 pt-2 pb-8 space-y-4">
@@ -476,113 +460,6 @@ export const CryingPage: React.FC<CryingPageProps> = ({
             ))}
           </div>
         )}
-      </div>
-
-      {/* 4. ĐỒNG HÀNH CẢM XÚC BỐ MẸ GỌN NHẸ (CHỈ BUNG CHI TIẾT KHI BẤM CHỌN) */}
-      <div className="baloom-card baloom-surface p-3.5 border border-[#EAD4E6] space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="font-mali text-xs font-bold text-[#352F36]">
-              {PARENT_EMOTION_CHECKIN.question}
-            </h3>
-            <p className="text-[10.5px] baloom-subtext text-[#6D6270]">
-              Chạm để bật đồng hồ nghỉ 5 phút hoặc gọi người thân đổi ca khi mệt
-            </p>
-          </div>
-          {selectedEmotion && (
-            <button
-              type="button"
-              onClick={() => setSelectedEmotion(null)}
-              className="font-mali text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-[#F4EDF2] text-[#6B606E]"
-            >
-              Thu gọn
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5">
-          {PARENT_EMOTION_CHECKIN.options.map((opt) => {
-            const active = selectedEmotion === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setSelectedEmotion((cur) => (cur === opt.id ? null : opt.id))}
-                className="font-mali p-2 rounded-2xl text-[11px] font-bold border text-center transition-all active:scale-95"
-                style={{
-                  background:
-                    active
-                      ? opt.id === 'overwhelmed'
-                        ? '#D95B82'
-                        : opt.id === 'tired'
-                          ? '#5A9EC2'
-                          : '#47A380'
-                      : '#FCFAF2',
-                  color: active ? '#FFFFFF' : '#4C424F',
-                  borderColor: active ? 'transparent' : '#E8DAE4',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {activeEmotion && (
-          <div className="rounded-2xl p-3.5 bg-[#FFF8FB] border border-[#F2CCE0] space-y-2.5 text-xs panel-fade-in">
-            <div className="font-mali text-sm font-bold text-[#B84372]">{activeEmotion.headline}</div>
-            <p className="text-[#4F4553] leading-relaxed font-semibold">{activeEmotion.message}</p>
-
-            {activeEmotion.steps.length > 0 && (
-              <ol className="list-decimal pl-4 space-y-1 text-[#433A47] font-semibold">
-                {activeEmotion.steps.map((st) => (
-                  <li key={st}>{st}</li>
-                ))}
-              </ol>
-            )}
-
-            {activeEmotion.safetyNote && (
-              <div className="rounded-xl p-2.5 bg-white border border-[#F2C3D8] text-[11.5px] font-bold text-[#9E355E] leading-snug">
-                {activeEmotion.safetyNote}
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 flex-wrap pt-0.5">
-              {activeEmotion.id !== 'ok' && (
-                <button
-                  type="button"
-                  onClick={onOpenContactsModal}
-                  className="font-mali text-xs font-bold px-3.5 py-2 rounded-full bg-[#4B96BD] text-white"
-                >
-                  Gọi người thân đổi ca 10 phút
-                </button>
-              )}
-              {activeEmotion.id === 'overwhelmed' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCalmPauseSecLeft((cur) => (cur !== null && cur > 0 ? null : 300))
-                  }
-                  className="font-mali text-xs font-bold px-3.5 py-2 rounded-full bg-[#EB8DB5] text-white"
-                >
-                  {calmPauseSecLeft !== null && calmPauseSecLeft > 0
-                    ? `Đang nghỉ cạnh cửa: ${formatMmSs(calmPauseSecLeft)}`
-                    : '▶ Hẹn 5 phút đứng cạnh cửa thở chậm'}
-                </button>
-              )}
-            </div>
-
-            {calmPauseSecLeft === 0 && (
-              <div className="rounded-xl p-2.5 bg-[#EDF9F4] border border-[#A8DFC6] text-xs font-bold text-[#237A58]">
-                Đã đủ 5 phút rồi — Bố/mẹ đã bình tĩnh hơn chưa? Mình cùng vào ôm bé nhé!
-              </div>
-            )}
-          </div>
-        )}
-
-        <p className="text-[10.5px] text-[#7D7180] leading-snug">
-          {PARENT_EMOTION_CHECKIN.supportLine}
-        </p>
       </div>
     </div>
   );
