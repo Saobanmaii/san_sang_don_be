@@ -129,10 +129,6 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
         </div>
       </div>
 
-      <div className="rounded-2xl p-3 bg-[#EDF9F4] border border-[#B8E4D3] text-[11px] text-[#2B664F]">
-        <strong>Tuân thủ Nghị định 100/2014:</strong> Trang sắm đồ chỉ gợi ý vật dụng chăm sóc an toàn, không kinh doanh trực tiếp và không quảng cáo sữa công thức (&lt; 24 tháng), bình bú hay ti giả.
-      </div>
-
       <details className="group baloom-card baloom-surface border-2 border-[#F5CAD9]">
         <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl bg-[#FFF4F7] p-3 font-mali text-xs font-bold text-[#B8375A]">
           <span>5 món KHÔNG cần mua (Tiết kiệm ~1,5 – 3,6 triệu &amp; Phòng rủi ro)</span>
@@ -389,6 +385,10 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
           })}
         </div>
       )}
+
+      <div className="rounded-2xl p-3 bg-[#EDF9F4] border border-[#B8E4D3] text-[11px] text-[#2B664F]">
+        <strong>Tuân thủ Nghị định 100/2014:</strong> Trang sắm đồ chỉ gợi ý vật dụng chăm sóc an toàn, không kinh doanh trực tiếp và không quảng cáo sữa công thức (&lt; 24 tháng), bình bú hay ti giả.
+      </div>
     </div>
   );
 };
