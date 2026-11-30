@@ -177,7 +177,7 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Gõ món mẹ muốn ăn: lẩu cay, ốc luộc, sầu riêng, trà hoa cúc..."
+                placeholder="Gõ món cần tra: lẩu cay, ốc luộc..."
                 className="baloom-input flex-1 px-3 py-2 text-xs text-[#352F36]"
               />
               <button
@@ -191,13 +191,13 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
             </form>
 
             {!query.trim() && (
-              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+              <div className="grid grid-cols-2 gap-1.5">
                 {SAMPLE_AI_FOOD_QUERIES.map((sample) => (
                   <button
                     key={sample}
                     type="button"
                     onClick={() => void handleAskFoodAi(sample)}
-                    className="justify-self-start font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FCFAF2] text-[#5C5160] border border-[#EADCE5] active:scale-95"
+                    className="w-full text-center font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-[#FCFAF2] text-[#5C5160] border border-[#EADCE5] active:scale-95"
                   >
                     {sample}
                   </button>

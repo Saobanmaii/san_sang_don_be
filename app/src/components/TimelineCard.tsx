@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { BabyStage, GenderTheme } from '../types';
 import { getThemeTokens } from './BaloomIcons';
 import {
@@ -76,6 +76,12 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
   const [showCompleted, setShowCompleted] = useState(false);
   const [showAllItems, setShowAllItems] = useState(false);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!reminderNotice) return;
+    const timer = window.setTimeout(() => setReminderNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [reminderNotice]);
 
   const [newTitle, setNewTitle] = useState('');
   const [newTime, setNewTime] = useState('20:30');
@@ -184,20 +190,12 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         </button>
       </div>
 
-      {/* BANNER XÁC NHẬN ĐẶT NHẮC */}
+      {/* BANNER XÁC NHẬN ĐẶT NHẮC (TỰ ẨN SAU 4 GIÂY) */}
       {reminderNotice && (
-        <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2 panel-fade-in">
+        <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] panel-fade-in">
           <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
             ✓ Đã đặt nhắc việc lúc {reminderNotice} — Bấm nút Chuông ở dòng nhắc để cài báo thức vào điện thoại
           </p>
-          <button
-            type="button"
-            onClick={() => setReminderNotice(null)}
-            className="font-mali text-[11px] font-bold text-[#247A59] flex-shrink-0"
-            aria-label="Đóng thông báo"
-          >
-            Đóng
-          </button>
         </div>
       )}
 

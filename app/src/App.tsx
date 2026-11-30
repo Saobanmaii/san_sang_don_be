@@ -528,11 +528,11 @@ export function App() {
   const pregnancyHeaderMeta: Record<PregnancyTab, { title: string; subtitle: string }> = {
     p_home: {
       title: `Đón ${profile.babyName}`,
-      subtitle: `Tuần ${profile.pregnancyWeek}/40 thai kỳ`,
+      subtitle: '',
     },
     p_food: {
       title: 'Tra Cứu Ăn Uống',
-      subtitle: `Dinh dưỡng mẹ bầu tuần ${profile.pregnancyWeek}`,
+      subtitle: '',
     },
     p_sos: {
       title: 'SOS Khẩn Cấp Mẹ Bầu',
