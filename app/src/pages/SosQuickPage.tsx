@@ -4,6 +4,7 @@ import { getThemeTokens, IconPhoneCallBaloom } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
 import { Baby3DViewer } from '../components/Baby3DViewer';
 import { soundEngine } from '../utils/sound';
+import { getContactLabel, RELATION_SUGGESTIONS } from '../utils/contactLabel';
 import { PREGNANCY_RED_FLAGS } from '../data/pregnancyData';
 import { EMERGENCY_SCENARIOS, getEmergencyScenario } from '../data/emergencyTriageData';
 import { extractVrStuckStepIds, FIRST_AID_SEQUENCES_3D, resolveSequenceAndStep } from '../data/sequences3d';
@@ -21,7 +22,7 @@ interface SosQuickPageProps {
   jumpNonce?: number;
   vrSession: VrSessionDetail | null;
   emergencyContacts: EmergencyContact[];
-  onQuickAddContact?: (relation: string, phone: string) => void;
+  onQuickAddContact?: (contact: { name: string; relation: string; phone: string }) => boolean | void;
   onOpenContactsModal: () => void;
   onJumpToStudyDrills: () => void;
 }
@@ -56,7 +57,9 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
   onJumpToStudyDrills,
 }) => {
   const t = getThemeTokens(gender);
-  const [quickRel, setQuickRel] = useState<string | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickName, setQuickName] = useState('');
+  const [quickRel, setQuickRel] = useState('');
   const [quickPhone, setQuickPhone] = useState('');
   const [activeCall, setActiveCall] = useState<{ label: string; phone: string; urgent?: boolean } | null>(null);
   const [callSec, setCallSec] = useState(0);
@@ -268,64 +271,111 @@ export const SosQuickPage: React.FC<SosQuickPageProps> = ({
 
       {emergencyContacts.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
-          {emergencyContacts.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => handleTriggerCall(c.name || c.relation, c.phone)}
-              className="font-mali py-2 px-3 rounded-2xl bg-white text-[#1E6B50] border-2 border-[#6BC8A1] shadow-xs flex items-center gap-2 text-left active:scale-95 transition-transform"
-            >
-              <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
-                <IconPhoneCallBaloom className="w-3.5 h-3.5" />
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block text-xs font-bold">Gọi {c.name || c.relation}</span>
-                <span className="block text-[10.5px] text-[#457865] break-all">{c.phone}</span>
-              </span>
-            </button>
-          ))}
+          {emergencyContacts.map((c) => {
+            const label = getContactLabel(c);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => handleTriggerCall(label.title, c.phone)}
+                className="font-mali py-2 px-3 rounded-2xl bg-white text-[#1E6B50] border-2 border-[#6BC8A1] shadow-xs flex items-center gap-2 text-left active:scale-95 transition-transform"
+              >
+                <span className="w-7 h-7 rounded-full bg-[#E6F8F0] text-[#1E7A58] flex items-center justify-center flex-shrink-0">
+                  <IconPhoneCallBaloom className="w-3.5 h-3.5" />
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <span className="text-xs font-bold truncate">Gọi {label.title}</span>
+                    {label.tag && (
+                      <span className="flex-shrink-0 text-[9.5px] font-bold px-1.5 py-px rounded-full bg-[#E6F8F0] text-[#1E7A58]">
+                        {label.tag}
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-[10.5px] text-[#457865] break-all">{c.phone}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {['Chồng/Vợ', 'Ông/Bà'].map((rel) => (
-            <button
-              key={rel}
-              type="button"
-              onClick={() => (onQuickAddContact ? setQuickRel((cur) => (cur === rel ? null : rel)) : onOpenContactsModal())}
-              className="font-mali py-2.5 px-3 rounded-2xl bg-white text-[#357CA3] border-2 border-dashed border-[#9CCBE6] text-xs font-bold active:scale-95 transition-transform"
-            >
-              + Thêm số {rel}
-            </button>
-          ))}
-        </div>
-      )}
+      ) : !quickOpen ? (
+        <button
+          type="button"
+          onClick={() => (onQuickAddContact ? setQuickOpen(true) : onOpenContactsModal())}
+          className="font-mali w-full py-2.5 px-3 rounded-2xl bg-white text-[#357CA3] border-2 border-dashed border-[#9CCBE6] text-xs font-bold active:scale-95 transition-transform"
+        >
+          + Thêm số người thân gọi nhanh
+        </button>
+      ) : null}
 
-      {quickRel && onQuickAddContact && (
+      {quickOpen && onQuickAddContact && emergencyContacts.length === 0 && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!quickPhone.trim()) return;
-            onQuickAddContact(quickRel, quickPhone.trim());
+            const saved = onQuickAddContact({ name: quickName, relation: quickRel, phone: quickPhone });
+            if (saved === false) return;
+            setQuickName('');
+            setQuickRel('');
             setQuickPhone('');
-            setQuickRel(null);
+            setQuickOpen(false);
           }}
-          className="flex gap-1.5 pt-1 panel-fade-in"
+          className="space-y-1.5 pt-1 panel-fade-in"
         >
           <input
-            type="tel"
-            value={quickPhone}
-            onChange={(e) => setQuickPhone(e.target.value)}
-            placeholder={`Nhập SĐT ${quickRel}...`}
-            className="baloom-input flex-1 px-3 py-1.5 text-xs bg-white text-[#352F36]"
+            type="text"
+            value={quickName}
+            onChange={(e) => setQuickName(e.target.value)}
+            placeholder="Tên người thân (vd: Anh Minh, Bà ngoại...)"
+            className="baloom-input w-full px-3 py-1.5 text-xs bg-white text-[#352F36]"
             autoFocus
-            required
           />
-          <button
-            type="submit"
-            className="font-mali px-3.5 py-1.5 rounded-xl bg-[#2E8E6B] text-white text-xs font-bold"
-          >
-            Lưu
-          </button>
+          <input
+            type="text"
+            value={quickRel}
+            onChange={(e) => setQuickRel(e.target.value)}
+            placeholder="Mối quan hệ (tuỳ chọn: Chồng, Bà ngoại, Bác sĩ...)"
+            className="baloom-input w-full px-3 py-1.5 text-xs bg-white text-[#352F36]"
+          />
+          <div className="flex flex-wrap gap-1">
+            {RELATION_SUGGESTIONS.map((rel) => (
+              <button
+                key={rel}
+                type="button"
+                onClick={() => setQuickRel(rel)}
+                className={`font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${
+                  quickRel.trim() === rel
+                    ? 'bg-[#357CA3] text-white border-[#357CA3]'
+                    : 'bg-white text-[#5A6F80] border-[#CFE3EF]'
+                }`}
+              >
+                {rel}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5">
+            <input
+              type="tel"
+              inputMode="tel"
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(e.target.value)}
+              placeholder="Số điện thoại..."
+              className="baloom-input flex-1 min-w-0 px-3 py-1.5 text-xs bg-white text-[#352F36]"
+              required
+            />
+            <button
+              type="submit"
+              className="font-mali px-3.5 py-1.5 rounded-xl bg-[#2E8E6B] text-white text-xs font-bold"
+            >
+              Lưu
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickOpen(false)}
+              className="font-mali px-2.5 py-1.5 rounded-xl bg-white text-[#7A6F7D] border border-[#EADCE5] text-xs font-bold"
+            >
+              Huỷ
+            </button>
+          </div>
         </form>
       )}
     </div>

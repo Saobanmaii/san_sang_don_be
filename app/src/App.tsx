@@ -38,6 +38,7 @@ import { StudyHubPage } from './pages/StudyHubPage';
 import { PregnancyHomePage } from './pages/PregnancyHomePage';
 import { PregnancyFoodPage } from './pages/PregnancyFoodPage';
 import { PregnancyShopPage } from './pages/PregnancyShopPage';
+import { getContactLabel, RELATION_SUGGESTIONS } from './utils/contactLabel';
 
 const PROFILE_STORAGE_KEY = 'pino_local_profile_v4';
 const VR_SESSION_STORAGE_KEY = 'pino_vr_session_v1';
@@ -58,7 +59,6 @@ const PREGNANCY_TAB_ORDER: Record<PregnancyTab, number> = {
   p_shop: 4,
 };
 
-const RELATION_PRESETS = ['Chồng / Vợ', 'Ông / Bà', 'Bác sĩ sản / nhi', 'Bệnh viện sinh'];
 
 type ViewTransitionOptions = {
   update: () => void;
@@ -193,7 +193,7 @@ export function App() {
   const [birthGender, setBirthGender] = useState<GenderTheme>(profile.babyGender);
 
   // Contacts draft
-  const [contactRelation, setContactRelation] = useState(RELATION_PRESETS[0]);
+  const [contactRelation, setContactRelation] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
 
@@ -459,35 +459,27 @@ export function App() {
     handleUpdateProfile({ checkedShopItemIds: next });
   };
 
-  const handleAddContact = (e: React.FormEvent) => {
-    e.preventDefault();
-    const phone = contactPhone.trim();
-    if (!phone) return;
+  const addContact = (draft: { name: string; relation: string; phone: string }) => {
+    const phone = draft.phone.trim();
+    if (!phone) return false;
     const item: EmergencyContact = {
       id: `c_${Date.now()}`,
-      relation: contactRelation,
-      name: contactName.trim() || contactRelation,
+      name: draft.name.trim(),
+      relation: draft.relation.trim(),
       phone,
     };
     handleUpdateProfile({
       emergencyContacts: [...(profile.emergencyContacts ?? []), item],
     });
-    setContactName('');
-    setContactPhone('');
+    return true;
   };
 
-  const handleQuickAddContact = (relation: string, phone: string) => {
-    const cleaned = phone.trim();
-    if (!cleaned) return;
-    const item: EmergencyContact = {
-      id: `c_${Date.now()}`,
-      relation,
-      name: relation,
-      phone: cleaned,
-    };
-    handleUpdateProfile({
-      emergencyContacts: [...(profile.emergencyContacts ?? []), item],
-    });
+  const handleAddContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addContact({ name: contactName, relation: contactRelation, phone: contactPhone })) return;
+    setContactName('');
+    setContactRelation('');
+    setContactPhone('');
   };
 
   const handleDeleteContact = (id: string) => {
@@ -898,7 +890,7 @@ export function App() {
                   jumpNonce={sosJump.nonce}
                   vrSession={vrSession}
                   emergencyContacts={profile.emergencyContacts ?? []}
-                  onQuickAddContact={handleQuickAddContact}
+                  onQuickAddContact={addContact}
                   onOpenContactsModal={() => {
                     setProfileModalFocusContacts(true);
                     setShowProfileModal(true);
@@ -1031,7 +1023,7 @@ export function App() {
                   jumpNonce={sosJump.nonce}
                   vrSession={vrSession}
                   emergencyContacts={profile.emergencyContacts ?? []}
-                  onQuickAddContact={handleQuickAddContact}
+                  onQuickAddContact={addContact}
                   onOpenContactsModal={() => {
                     setProfileModalFocusContacts(true);
                     setShowProfileModal(true);
@@ -1425,14 +1417,21 @@ export function App() {
 
                 {(profile.emergencyContacts ?? []).length > 0 && (
                   <div className="space-y-1.5">
-                    {(profile.emergencyContacts ?? []).map((c) => (
+                    {(profile.emergencyContacts ?? []).map((c) => {
+                      const label = getContactLabel(c);
+                      return (
                       <div
                         key={c.id}
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#FFF7FA] border border-[#F3DCE7]"
                       >
                         <div className="min-w-0">
-                          <p className="font-mali text-xs font-bold text-[#352F36] truncate">
-                            {c.name} <span className="text-[#9B8599] font-normal">({c.relation})</span>
+                          <p className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mali text-xs font-bold text-[#352F36] truncate">{label.title}</span>
+                            {label.tag && (
+                              <span className="flex-shrink-0 font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FCE4EE] text-[#B04A78]">
+                                {label.tag}
+                              </span>
+                            )}
                           </p>
                           <p className="text-xs font-bold text-[#C95A8A]">{c.phone}</p>
                         </div>
@@ -1444,44 +1443,53 @@ export function App() {
                           Xóa
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
                 <form onSubmit={handleAddContact} className="space-y-2 pt-1">
-                  <div className="flex flex-wrap gap-1.5">
-                    {RELATION_PRESETS.map((rel) => (
-                      <button
-                        key={rel}
-                        type="button"
-                        onClick={() => setContactRelation(rel)}
-                        className={`font-mali text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                          contactRelation === rel
-                            ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
-                            : 'bg-white text-[#6A5F6E] border-[#EADCE5]'
-                        }`}
-                      >
-                        {rel}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    placeholder="Tên liên hệ (vd: Anh Minh, Bà ngoại, BS Lan...)"
+                    className="baloom-input w-full px-3 py-2 text-xs text-[#352F36]"
+                  />
+                  <div className="space-y-1.5">
                     <input
                       type="text"
-                      value={contactName}
-                      onChange={(e) => setContactName(e.target.value)}
-                      placeholder="Tên (vd: Anh Minh)"
-                      className="baloom-input px-3 py-2 text-xs text-[#352F36]"
+                      value={contactRelation}
+                      onChange={(e) => setContactRelation(e.target.value)}
+                      placeholder="Mối quan hệ / Vai trò (vd: Chồng, Bà nội, Bác sĩ nhi, BV Từ Dũ...)"
+                      className="baloom-input w-full px-3 py-2 text-xs text-[#352F36]"
                     />
-                    <input
-                      type="tel"
-                      value={contactPhone}
-                      onChange={(e) => setContactPhone(e.target.value)}
-                      placeholder="Số điện thoại..."
-                      className="baloom-input px-3 py-2 text-xs text-[#352F36]"
-                      required
-                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {RELATION_SUGGESTIONS.map((rel) => (
+                        <button
+                          key={rel}
+                          type="button"
+                          onClick={() => setContactRelation(rel)}
+                          className={`font-mali text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                            contactRelation.trim() === rel
+                              ? 'bg-[#EB8DB5] text-white border-[#EB8DB5]'
+                              : 'bg-white text-[#6A5F6E] border-[#EADCE5]'
+                          }`}
+                        >
+                          {rel}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="Số điện thoại..."
+                    className="baloom-input w-full px-3 py-2 text-xs text-[#352F36]"
+                    required
+                  />
                   <button
                     type="submit"
                     className="font-mali w-full py-2 rounded-full text-xs font-bold text-white shadow-sm"
