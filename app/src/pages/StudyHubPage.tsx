@@ -3,16 +3,20 @@ import { api, setStoredToken } from '../api/client';
 import type { BabyStage, GenderTheme, Milestone, UserProfile, VrSessionDetail } from '../types';
 import { Baby3DViewer } from '../components/Baby3DViewer';
 import { BabyBunnySticker, getThemeTokens } from '../components/BaloomIcons';
+import { CameraAiPracticeBox } from '../components/CameraAiPracticeBox';
 import { SmartIllustration } from '../components/SmartIllustration';
 import {
   DAILY_SEQUENCES_3D,
   extractVrStuckStepIds,
+  findVrLessonReport,
   FIRST_AID_SEQUENCES_3D,
+  getVrCourseCurriculumReport,
   OFFLINE_DEMO_VR_SESSIONS,
   POSE_SEQUENCES_3D,
   PRENATAL_3D_MODULES,
   resolveSequenceAndStep,
 } from '../data/sequences3d';
+import type { VrLessonReport } from '../data/sequences3d';
 import { getDrillCardsForStage } from '../data/smartLookupEngine';
 
 interface StudyHubPageProps {
@@ -36,21 +40,16 @@ interface StudyHubPageProps {
   onScrollToTop: () => void;
 }
 
-const VR_STEP_TITLE_VI: Record<string, string> = {
-  turn_prone: 'Bước 1: Đặt úp dọc cẳng tay, đầu thấp hơn ngực',
-  back_blows: 'Bước 2: 5 cái vỗ lưng giữa hai bả vai',
-  back_blow: 'Bước 2: 5 cái vỗ lưng giữa hai bả vai',
-  turn_supine: 'Bước 3: Kẹp 2 cẳng tay lật ngửa an toàn',
-  chest_thrusts: 'Bước 4: 5 cái ấn ngực bằng 2 ngón tay',
-  chest_thrust: 'Bước 4: 5 cái ấn ngực bằng 2 ngón tay',
-};
+const VR_SAMPLE_CODES = [
+  { code: '482910', hint: 'Có lỗi cần ôn' },
+  { code: '251126', hint: 'Đạt chuẩn 4 bài' },
+] as const;
 
-const VR_ZONE_STEP_LABEL: Record<string, { label: string; stepIndex: number }> = {
-  head_tilt: { label: 'Bước 1 (Đỡ hàm & hạ đầu thấp hơn ngực)', stepIndex: 0 },
-  back_zone: { label: 'Bước 2 (Điểm vỗ lưng giữa 2 bả vai)', stepIndex: 1 },
-  forearm_support: { label: 'Bước 3 (Kẹp 2 cẳng tay lật ngửa)', stepIndex: 2 },
-  chest_zone: { label: 'Bước 4 (Điểm ấn ngực 2 ngón tay)', stepIndex: 3 },
-  side_recovery: { label: 'Tư thế nằm nghiêng an toàn', stepIndex: 0 },
+/** Màu cho trạng thái 1 bài trên kính VR */
+const VR_STATUS_STYLE: Record<VrLessonReport['status'], { bg: string; border: string; fg: string }> = {
+  passed: { bg: '#F6FCF9', border: '#B5E4D0', fg: '#247A59' },
+  has_errors: { bg: '#FFF8EC', border: '#F0D79A', fg: '#8A5A00' },
+  not_practiced: { bg: '#F7F5F8', border: '#E4DCE6', fg: '#776C7B' },
 };
 
 function resolveMilestoneIndexForAge(ageWeeks: number, total: number): number {
@@ -148,6 +147,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
   const [vrLoading, setVrLoading] = useState(false);
   const [vrError, setVrError] = useState<string | null>(null);
   const [savedVrSessions, setSavedVrSessions] = useState<VrSessionDetail[]>([]);
+  const [showVrCodeSwap, setShowVrCodeSwap] = useState(false);
   const [showAuthBox, setShowAuthBox] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
   const [email, setEmail] = useState('');
@@ -207,7 +207,23 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
     [availableSequences, sequenceId]
   );
 
-  const stuckStepIds = useMemo(() => extractVrStuckStepIds(vrSession), [vrSession]);
+  // Sổ tay VR: tổng hợp kết quả từng bài cốt lõi từ mã kính (Sau sinh thêm bài co giật)
+  const vrReport = useMemo(
+    () => getVrCourseCurriculumReport(vrSession, { includeSeizure: !isPregnancy }),
+    [vrSession, isPregnancy]
+  );
+  const activeVrLesson = findVrLessonReport(vrReport, activeSequence.id);
+
+  // Bước bị lỗi trên VR: gộp từ lời dặn và từ bảng tổng hợp (để Baby3DViewer đánh dấu)
+  const stuckStepIds = useMemo(() => {
+    const ids = new Set(extractVrStuckStepIds(vrSession));
+    for (const lesson of vrReport?.lessons ?? []) {
+      if (lesson.status !== 'has_errors') continue;
+      const stepId = availableSequences.find((s) => s.id === lesson.sequenceId)?.steps[lesson.stepIndex]?.id;
+      if (stepId) ids.add(stepId);
+    }
+    return Array.from(ids);
+  }, [vrSession, vrReport, availableSequences]);
 
   const lookupCode = async (rawCode: string) => {
     const clean = rawCode.replace(/\D/g, '').slice(0, 6);
@@ -237,6 +253,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
         }
       }
       onVrSessionChange(detail);
+      setShowVrCodeSwap(false);
     } catch (err) {
       setVrError(err instanceof Error ? err.message : 'Chưa tìm thấy mã buổi tập này.');
     } finally {
@@ -244,23 +261,145 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
     }
   };
 
-  const handleOpenVrNoteOn3D = (pose3dId: string, zone: string) => {
-    const resolved = resolveSequenceAndStep(pose3dId);
-    if (!isPregnancy && resolved.isFirstAid && onJumpToSos3D) {
-      const scenarioId = resolved.sequenceId === 'seq_seizure' ? 'sot-co-giat' : 'sac-sua';
-      onJumpToSos3D(scenarioId, zone);
-      return;
-    }
-    const seq = availableSequences.find((s) => s.id === resolved.sequenceId) ?? availableSequences[0];
-    const matchingIdx = seq.steps.findIndex((st) => st.hotspotZone === zone);
+  /** Từ Sổ tay VR: mở trang chi tiết đúng bài, nếu có lỗi thì lặp đúng bước lỗi + sáng vùng tay */
+  const openLessonFromVr = (lesson: VrLessonReport) => {
     setSubTab('3d');
-    setSequenceId(seq.id);
-    setStepIndex(matchingIdx >= 0 ? matchingIdx : resolved.stepIndex);
-    setHighlightZone(zone);
-    setPlayMode('loop_step');
+    setSequenceId(lesson.sequenceId);
+    setStepIndex(lesson.stepIndex);
+    if (lesson.status === 'has_errors' && lesson.hotspotZone) {
+      setHighlightZone(lesson.hotspotZone);
+      setPlayMode('loop_step');
+    } else {
+      setHighlightZone(null);
+      setPlayMode('sequence');
+    }
     setIsPlaying(true);
     setIs3dDetailOpen(true);
     onScrollToTop();
+  };
+
+  /** Trong trang chi tiết: nhảy tới bước 3D bị lỗi trên VR, cuộn lên khung mô hình */
+  const jumpToVrErrorStep = (lesson: VrLessonReport) => {
+    setStepIndex(lesson.stepIndex);
+    setHighlightZone(lesson.hotspotZone);
+    setPlayMode('loop_step');
+    setIsPlaying(true);
+    viewerCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  /** Bài sơ cứu (Sau sinh): mở thẳng trang SOS đúng vùng lỗi */
+  const openLessonInSos = (lesson: VrLessonReport) => {
+    if (!onJumpToSos3D) return;
+    const scenarioId = lesson.sequenceId === 'seq_seizure' ? 'sot-co-giat' : 'sac-sua';
+    onJumpToSos3D(scenarioId, lesson.hotspotZone ?? '');
+  };
+
+  /** Nhãn VR nhỏ trên thẻ bài học (chỉ hiện khi đã kết nối mã kính) */
+  const renderVrBadge = (seqId: string) => {
+    if (!vrReport) return null;
+    const lesson = findVrLessonReport(vrReport, seqId);
+    const status = lesson?.status ?? 'not_practiced';
+    const style = VR_STATUS_STYLE[status];
+    return (
+      <span
+        className="font-mali inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border"
+        style={{ background: style.bg, borderColor: style.border, color: style.fg }}
+      >
+        {lesson?.badgeLabel ?? 'VR: Chưa tập'}
+      </span>
+    );
+  };
+
+  /** Ô nhập mã VR 6 số + nút Kết nối + mã mẫu (dùng ở trang danh sách và trang chi tiết) */
+  const renderVrCodeInput = () => (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          value={codeDigits}
+          onChange={(e) => setCodeDigits(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void lookupCode(codeDigits);
+          }}
+          placeholder="Nhập mã 6 số (vd: 482910)"
+          className="baloom-input flex-1 min-w-0 px-3.5 py-2 text-sm font-bold tracking-widest text-center"
+        />
+        <button
+          type="button"
+          disabled={vrLoading}
+          onClick={() => void lookupCode(codeDigits)}
+          className="font-mali px-4 py-2 rounded-2xl text-xs font-bold text-white shadow-xs active:scale-95 flex-shrink-0"
+          style={{ background: t.ctaGradient }}
+        >
+          {vrLoading ? '...' : 'Kết nối'}
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+        <span className="text-[#857A88]">Mã mẫu thử ngay:</span>
+        {VR_SAMPLE_CODES.map((sample) => {
+          const isCurrentSample = vrSession?.claimCode === sample.code;
+          return (
+            <button
+              key={sample.code}
+              type="button"
+              onClick={() => void lookupCode(sample.code)}
+              className="font-mali font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95"
+              style={{
+                background: isCurrentSample ? '#3E7FA3' : '#EBF6FC',
+                color: isCurrentSample ? '#FFFFFF' : '#357CA3',
+                borderColor: isCurrentSample ? '#3E7FA3' : '#C7E2F3',
+              }}
+            >
+              #{sample.code} ({sample.hint})
+            </button>
+          );
+        })}
+      </div>
+
+      {vrError && (
+        <div className="rounded-xl p-2.5 bg-[#FFF1F4] text-xs font-semibold text-[#C62849]">{vrError}</div>
+      )}
+    </div>
+  );
+
+  /** Danh sách các bước đã làm trên VR (bài sơ cứu sặc 4 bước) */
+  const renderVrStepLines = (lesson: VrLessonReport) =>
+    lesson.steps.length > 0 && (
+      <div className="rounded-xl p-2 bg-white border border-[#EFE2EC] space-y-1">
+        <div className="font-mali text-[10.5px] font-bold text-[#3E7FA3]">
+          {lesson.steps.length} bước đã làm trên kính VR:
+        </div>
+        {lesson.steps.map((st) => (
+          <div
+            key={st.id}
+            className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg"
+            style={{
+              background: st.hasError ? '#FFF7E8' : '#F6FCF9',
+              color: st.hasError ? '#8A5A00' : '#216E50',
+            }}
+          >
+            <span className="font-semibold truncate">
+              {st.hasError ? '⚠ ' : '✓ '}
+              {st.label}
+            </span>
+            <span className="font-mali font-bold flex-shrink-0">
+              {st.done}/{st.required} lần · {st.completedAtSecond}s
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+
+  /** Dòng điểm · thời gian · phản xạ */
+  const formatVrScoreLine = (lesson: VrLessonReport) => {
+    const parts: string[] = [];
+    if (lesson.score !== null) parts.push(`Điểm ${lesson.score}/100${lesson.scoreEstimated ? ' (ước tính)' : ''}`);
+    if (lesson.totalSeconds !== null) parts.push(`${lesson.totalSeconds.toFixed(1)}s`);
+    if (lesson.reactionSeconds !== null) parts.push(`phản xạ ${lesson.reactionSeconds.toFixed(1)}s`);
+    return parts.join(' · ');
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -436,6 +575,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                             <p className="text-[11px] text-[#756A78] line-clamp-2 leading-snug">
                               {mod.subtitle}
                             </p>
+                            {renderVrBadge(mod.sequenceId)}
                           </div>
                           <span className="font-mali text-xs font-bold text-[#C95A8A] flex-shrink-0">
                             Mở 3D →
@@ -481,6 +621,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                                 {seq.shortLabel}
                               </div>
                               <div className="text-[10.5px] text-[#756A78] truncate">{seq.badge}</div>
+                              {renderVrBadge(seq.id)}
                               <div className="font-mali text-[10.5px] font-bold text-[#3E7FA3] pt-0.5">
                                 Luyện {seq.steps.length} bước 3D →
                               </div>
@@ -523,6 +664,7 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                                 {seq.shortLabel}
                               </div>
                               <div className="text-[10.5px] text-[#8A4F64] truncate">{seq.badge}</div>
+                              {renderVrBadge(seq.id)}
                               <div className="font-mali text-[10.5px] font-bold text-[#D9385A] pt-0.5">
                                 Mở bài 3D ({seq.steps.length} bước) →
                               </div>
@@ -574,182 +716,106 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                   </div>
                 )}
 
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={codeDigits}
-                    onChange={(e) => setCodeDigits(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Nhập mã 6 số (vd: 482910)"
-                    className="baloom-input flex-1 px-3.5 py-2 text-sm font-bold tracking-widest text-center"
-                  />
-                  <button
-                    type="button"
-                    disabled={vrLoading}
-                    onClick={() => void lookupCode(codeDigits)}
-                    className="font-mali px-4 py-2 rounded-2xl text-xs font-bold text-white shadow-xs active:scale-95"
-                    style={{ background: t.ctaGradient }}
-                  >
-                    {vrLoading ? '...' : 'Kết nối'}
-                  </button>
-                </div>
+                {renderVrCodeInput()}
 
-                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                  <span className="text-[#857A88]">Mã mẫu thử ngay:</span>
-                  {(
-                    [
-                      { code: '482910', hint: 'Có 1 bước cần sửa góc đầu' },
-                      { code: '251126', hint: 'Hoàn thành chuẩn 4/4 bước' },
-                    ] as const
-                  ).map((sample) => {
-                    const isCurrentSample = vrSession?.claimCode === sample.code;
-                    return (
-                      <button
-                        key={sample.code}
-                        type="button"
-                        onClick={() => void lookupCode(sample.code)}
-                        className="font-mali font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95"
-                        style={{
-                          background: isCurrentSample ? '#3E7FA3' : '#EBF6FC',
-                          color: isCurrentSample ? '#FFFFFF' : '#357CA3',
-                          borderColor: isCurrentSample ? '#3E7FA3' : '#C7E2F3',
-                        }}
-                      >
-                        #{sample.code} ({sample.hint})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {vrError && (
-                  <div className="rounded-xl p-2.5 bg-[#FFF1F4] text-xs font-semibold text-[#C62849]">
-                    {vrError}
-                  </div>
-                )}
-
-                {vrSession && (
+                {vrSession && vrReport && (
                   <div className="rounded-2xl p-3.5 bg-[#FCFAF2] border border-[#EADBE5] space-y-2.5 panel-fade-in">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-mali text-xs font-bold text-[#C95A8A]">
-                        Buổi tập VR #{vrSession.claimCode} · Tổng {vrSession.totalSeconds}s
-                      </span>
-                      {OFFLINE_DEMO_VR_SESSIONS[vrSession.claimCode] && (
-                        <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#8A5A00] border border-[#F0D79A]">
+                    {/* BẢNG TỔNG HỢP CÁC BÀI HỌC TRÊN KÍNH VR */}
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="min-w-0">
+                        <div className="font-mali text-xs font-bold text-[#C95A8A]">
+                          Bảng tổng hợp các bài học trên Kính VR · #{vrReport.claimCode}
+                        </div>
+                        <p className="text-[11px] text-[#756A78]">
+                          Đã tập {vrReport.practicedCount}/{vrReport.lessons.length} bài
+                          {vrReport.errorLessonCount > 0
+                            ? ` · ${vrReport.errorLessonCount} bài có lỗi cần ôn`
+                            : vrReport.practicedCount > 0
+                              ? ' · Các bài đã tập đều đạt chuẩn'
+                              : ''}
+                        </p>
+                      </div>
+                      {(vrReport.isDemo || OFFLINE_DEMO_VR_SESSIONS[vrSession.claimCode]) && (
+                        <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#8A5A00] border border-[#F0D79A] flex-shrink-0">
                           Kết quả minh họa (Mã mẫu)
                         </span>
                       )}
-                      <span className="font-mali text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-[#EDF9F4] text-[#247A59]">
-                        Phản xạ {vrSession.reactionSeconds}s
-                      </span>
                     </div>
 
-                    {/* Bảng kết quả 4 bước thao tác trên kính VR */}
-                    {vrSession.steps && vrSession.steps.length > 0 && (
-                      <div className="rounded-xl p-2.5 bg-white border border-[#EFE2EC] space-y-1.5">
-                        <div className="font-mali text-[11px] font-bold text-[#3E7FA3]">
-                          Chi tiết 4 bước thực hành trên kính VR:
-                        </div>
-                        <div className="space-y-1">
-                          {vrSession.steps.map((st) => {
-                            const hasErr = vrSession.errors?.some((e) => e.stepId === st.id || e.action === st.action);
-                            return (
-                              <div
-                                key={st.id}
-                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg"
-                                style={{
-                                  background: hasErr ? '#FFF7E8' : '#F6FCF9',
-                                  color: hasErr ? '#8A5A00' : '#216E50',
-                                }}
+                    <div className="space-y-2">
+                      {vrReport.lessons.map((lesson) => {
+                        const style = VR_STATUS_STYLE[lesson.status];
+                        const isFirstAidLesson =
+                          availableSequences.find((s) => s.id === lesson.sequenceId)?.category === 'first_aid';
+                        return (
+                          <div
+                            key={lesson.sequenceId}
+                            className="rounded-xl p-2.5 border space-y-1.5"
+                            style={{ background: style.bg, borderColor: style.border }}
+                          >
+                            <div className="font-mali text-xs font-bold text-[#352F36] leading-snug">
+                              {lesson.lessonTitle}
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white border"
+                                style={{ borderColor: style.border, color: style.fg }}
                               >
-                                <span className="font-semibold truncate">
-                                  { hasErr ? '⚠ ' : '✓ ' }
-                                  {VR_STEP_TITLE_VI[st.id] ?? VR_STEP_TITLE_VI[st.action] ?? st.action}
+                                {lesson.statusLabel}
+                              </span>
+                              {lesson.status !== 'not_practiced' && (
+                                <span className="font-mali text-[10.5px] font-bold text-[#4C4250]">
+                                  {formatVrScoreLine(lesson)}
                                 </span>
-                                <span className="font-mali font-bold flex-shrink-0">
-                                  {st.done}/{st.required} lần · {st.completedAtSecond}s
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                              )}
+                            </div>
 
-                    {/* Nhận xét & nút mở đúng bước 3D */}
-                    {vrSession.gentleNotes.map((note, idx) => {
-                      const isRemember = note.kind === 'remember';
-                      const zoneMeta = VR_ZONE_STEP_LABEL[note.hotspotZone];
-                      return (
-                        <div
-                          key={`${note.title}_${idx}`}
-                          className="rounded-xl p-2.5 bg-white border space-y-1.5"
-                          style={{
-                            borderColor: isRemember ? '#F3B8CD' : '#CBE8DC',
-                            background: isRemember ? '#FFF9FB' : '#FFFFFF',
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span
-                              className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full"
-                              style={{
-                                background: isRemember ? '#FFE6EF' : '#EDF9F4',
-                                color: isRemember ? '#C62849' : '#247A59',
-                              }}
-                            >
-                              {isRemember ? '⚠ Điểm cần ôn lại trên 3D' : '✓ Thao tác đã làm tốt'}
-                            </span>
-                          </div>
-                          <div className="font-mali text-xs font-bold text-[#352F36]">{note.title}</div>
-                          <p className="text-[11.5px] text-[#5F5563] leading-snug">{note.detail}</p>
-                          <div className="flex items-center gap-2 pt-0.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const resolved = resolveSequenceAndStep(
-                                  note.pose3dId === 'cradle_hold' ? 'choking_back_blow' : note.pose3dId
-                                );
-                                const seq =
-                                  availableSequences.find((s) => s.id === resolved.sequenceId) ??
-                                  availableSequences[0];
-                                const zIdx = seq.steps.findIndex((st) => st.hotspotZone === note.hotspotZone);
-                                setSequenceId(seq.id);
-                                setStepIndex(zIdx >= 0 ? zIdx : (zoneMeta?.stepIndex ?? resolved.stepIndex));
-                                setHighlightZone(note.hotspotZone);
-                                setPlayMode('loop_step');
-                                setIsPlaying(true);
-                                setIs3dDetailOpen(true);
-                                onScrollToTop();
-                              }}
-                              className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full border transition-all active:scale-95"
-                              style={{
-                                background: isRemember ? '#D9385A' : '#FFF0F6',
-                                color: isRemember ? '#FFFFFF' : '#C95A8A',
-                                borderColor: isRemember ? '#D9385A' : '#F3C5DA',
-                              }}
-                            >
-                              {zoneMeta
-                                ? `Mở 3D: ${zoneMeta.label} →`
-                                : 'Mở bài 3D Sơ cứu sặc sữa →'}
-                            </button>
-                            {!isPregnancy && isRemember && (
+                            {lesson.errorMessage ? (
+                              <p className="text-[11.5px] leading-snug text-[#8A5A00]">
+                                <span className="font-bold">Lỗi mắc phải: </span>
+                                {lesson.errorMessage}
+                              </p>
+                            ) : (
+                              lesson.feedback && (
+                                <p
+                                  className="text-[11.5px] leading-snug"
+                                  style={{ color: lesson.status === 'not_practiced' ? '#776C7B' : '#216E50' }}
+                                >
+                                  {lesson.status === 'not_practiced' ? '' : 'Nhận xét: '}
+                                  {lesson.feedback}
+                                </p>
+                              )
+                            )}
+
+                            {renderVrStepLines(lesson)}
+
+                            <div className="flex items-center gap-2 flex-wrap pt-0.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleOpenVrNoteOn3D(
-                                    note.pose3dId === 'cradle_hold' ? 'choking_back_blow' : note.pose3dId,
-                                    note.hotspotZone
-                                  )
-                                }
-                                className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#EBF6FC] text-[#357CA3]"
+                                onClick={() => openLessonFromVr(lesson)}
+                                className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full border transition-all active:scale-95"
+                                style={{
+                                  background: lesson.status === 'has_errors' ? '#D9385A' : '#FFF0F6',
+                                  color: lesson.status === 'has_errors' ? '#FFFFFF' : '#C95A8A',
+                                  borderColor: lesson.status === 'has_errors' ? '#D9385A' : '#F3C5DA',
+                                }}
                               >
-                                Mở trong trang SOS →
+                                Xem chi tiết &amp; Ôn 3D bài này →
                               </button>
-                            )}
+                              {!isPregnancy && isFirstAidLesson && lesson.status === 'has_errors' && onJumpToSos3D && (
+                                <button
+                                  type="button"
+                                  onClick={() => openLessonInSos(lesson)}
+                                  className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#EBF6FC] text-[#357CA3]"
+                                >
+                                  Mở trong trang SOS →
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
 
                     {/* Khối Tài khoản lưu sổ tay VR rõ ràng */}
                     {user ? (
@@ -927,6 +993,127 @@ export const StudyHubPage: React.FC<StudyHubPageProps> = ({
                   isActive={isActive && subTab === '3d' && is3dDetailOpen}
                 />
               )}
+
+              {/* KHỐI A: BẬT CAMERA ĐIỆN THOẠI ĐỂ AI CHẤM THỰC HÀNH BƯỚC ĐANG XEM */}
+              {isActive && subTab === '3d' && is3dDetailOpen && (
+                <CameraAiPracticeBox
+                  key={activeSequence.id}
+                  sequence={activeSequence}
+                  stepIndex={stepIndex}
+                  gender={gender}
+                />
+              )}
+
+              {/* KHỐI B: KẾT QUẢ THỰC HÀNH TRÊN KÍNH VR CỦA RIÊNG BÀI NÀY */}
+              <div className="baloom-card baloom-surface p-3.5 border border-[#E6EFF6] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-mali text-xs font-bold text-[#3E7FA3]">
+                    Kết quả thực hành trên Kính VR của bài này
+                  </div>
+                  {vrSession && OFFLINE_DEMO_VR_SESSIONS[vrSession.claimCode] && (
+                    <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4DB] text-[#8A5A00] border border-[#F0D79A] flex-shrink-0">
+                      Mã mẫu
+                    </span>
+                  )}
+                </div>
+
+                {!vrSession ? (
+                  /* Trường hợp 1: chưa nhập mã VR → nhập ngay tại đây */
+                  <>
+                    <p className="text-[11.5px] text-[#6C6170] leading-snug">
+                      Bạn chưa kết nối mã Kính VR để xem kết quả chấm điểm &amp; lỗi của bài này. Nhập mã 6 số hiện trên kính sau buổi tập:
+                    </p>
+                    {renderVrCodeInput()}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIs3dDetailOpen(false);
+                        onScrollToTop();
+                      }}
+                      className="font-mali text-[11px] font-bold text-[#357CA3] underline"
+                    >
+                      ← Hoặc quay về trang danh sách
+                    </button>
+                  </>
+                ) : activeVrLesson && activeVrLesson.status !== 'not_practiced' ? (
+                  /* Trường hợp 2: bài này đã tập trên VR */
+                  (() => {
+                    const style = VR_STATUS_STYLE[activeVrLesson.status];
+                    return (
+                      <div className="space-y-2">
+                        <div
+                          className="rounded-xl p-2.5 border space-y-1.5"
+                          style={{ background: style.bg, borderColor: style.border }}
+                        >
+                          <div className="font-mali text-xs font-bold" style={{ color: style.fg }}>
+                            ✓ Đã thực hành trên Kính VR (#{vrSession.claimCode})
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white border"
+                              style={{ borderColor: style.border, color: style.fg }}
+                            >
+                              {activeVrLesson.statusLabel}
+                            </span>
+                            <span className="font-mali text-[10.5px] font-bold text-[#4C4250]">
+                              {formatVrScoreLine(activeVrLesson)}
+                            </span>
+                          </div>
+                          {activeVrLesson.errorMessage ? (
+                            <p className="text-[11.5px] leading-snug text-[#8A5A00]">
+                              <span className="font-bold">Lỗi mắc phải trên VR: </span>
+                              {activeVrLesson.errorMessage}
+                            </p>
+                          ) : (
+                            <p className="text-[11.5px] leading-snug text-[#216E50]">
+                              <span className="font-bold">Nhận xét: </span>
+                              {activeVrLesson.feedback || 'Đạt chuẩn, không mắc lỗi.'}
+                            </p>
+                          )}
+                          {activeVrLesson.errorMessage && activeVrLesson.feedback && (
+                            <p className="text-[11px] leading-snug text-[#216E50]">✓ {activeVrLesson.feedback}</p>
+                          )}
+                        </div>
+
+                        {renderVrStepLines(activeVrLesson)}
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {activeVrLesson.status === 'has_errors' && activeVrLesson.hotspotZone && (
+                            <button
+                              type="button"
+                              onClick={() => jumpToVrErrorStep(activeVrLesson)}
+                              className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#D9385A] text-white active:scale-95"
+                            >
+                              🎯 Nhảy tới bước 3D bị lỗi để ôn lại
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowVrCodeSwap((v) => !v)}
+                            className="font-mali text-[11px] font-bold px-3 py-1.5 rounded-full bg-white border border-[#C7E2F3] text-[#357CA3]"
+                          >
+                            {showVrCodeSwap ? 'Đóng' : 'Đổi mã VR khác'}
+                          </button>
+                        </div>
+                        {showVrCodeSwap && <div className="panel-fade-in">{renderVrCodeInput()}</div>}
+                      </div>
+                    );
+                  })()
+                ) : (
+                  /* Trường hợp 3: đã có mã VR nhưng bài này chưa tập trong buổi đó */
+                  <div className="space-y-2">
+                    <div className="rounded-xl p-2.5 bg-[#F7F5F8] border border-[#E4DCE6] space-y-1">
+                      <div className="font-mali text-xs font-bold text-[#5F5563]">
+                        ⏳ Bài này chưa có dữ liệu thực hành trong buổi tập VR #{vrSession.claimCode}
+                      </div>
+                      <p className="text-[11.5px] text-[#6C6170] leading-snug">
+                        Trong mã VR #{vrSession.claimCode} bạn mới tập các bài khác. Bạn có thể đeo kính VR tập bổ sung bài này, bật Camera AI ở khung phía trên để tập ngay trên điện thoại, hoặc đổi mã VR khác bên dưới.
+                      </p>
+                    </div>
+                    {renderVrCodeInput()}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"

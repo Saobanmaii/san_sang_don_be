@@ -611,3 +611,311 @@ export function extractVrStuckStepIds(vrSession: VrSessionDetail | null): string
   }
   return Array.from(stuck);
 }
+
+// ==================== SỔ TAY VR: TỔNG HỢP KẾT QUẢ CÁC BÀI CỐT LÕI TỪ 1 MÃ KÍNH ====================
+
+export type VrLessonStatus = 'passed' | 'has_errors' | 'not_practiced';
+
+export interface VrLessonStepLine {
+  id: string;
+  label: string;
+  done: number;
+  required: number;
+  completedAtSecond: number;
+  hasError: boolean;
+}
+
+export interface VrLessonReport {
+  sequenceId: string;
+  lessonTitle: string;
+  status: VrLessonStatus;
+  statusLabel: string;
+  /** Nhãn ngắn cho thẻ bài học: "VR: 82đ · 1 lỗi cần ôn" */
+  badgeLabel: string;
+  score: number | null;
+  /** true nếu điểm do app ước tính từ số lỗi/bước (backend chưa trả điểm) */
+  scoreEstimated: boolean;
+  totalSeconds: number | null;
+  reactionSeconds: number | null;
+  errorCount: number;
+  errorMessage: string | null;
+  feedback: string;
+  hotspotZone: string | null;
+  stepIndex: number;
+  steps: VrLessonStepLine[];
+}
+
+export interface VrCourseCurriculumReport {
+  claimCode: string;
+  isDemo: boolean;
+  lessons: VrLessonReport[];
+  practicedCount: number;
+  errorLessonCount: number;
+}
+
+/** Các bài cốt lõi có trên kính VR (Bài 5 chỉ thêm khi ở chế độ Sau sinh). */
+const VR_CORE_LESSONS: { sequenceId: string; title: string }[] = [
+  { sequenceId: 'seq_daily_cradle', title: 'Bài 1: Bế sơ sinh đỡ cổ & Đung đưa êm' },
+  { sequenceId: 'seq_daily_burp_crib', title: 'Bài 2: Vỗ ợ hơi khum tay & Đặt cũi trống' },
+  { sequenceId: 'seq_spitup_tilt', title: 'Bài 3: Nghiêng bé khi trớ sữa' },
+  { sequenceId: 'seq_choking', title: 'Bài 4: Sơ cứu sặc sữa 4 bước (< 1 tuổi)' },
+];
+const VR_SEIZURE_LESSON = { sequenceId: 'seq_seizure', title: 'Bài 5: Sốt cao co giật (3 bước)' };
+
+/** Bước trên kính VR → vị trí bước trong bài 3D seq_choking. */
+const VR_STEP_TO_3D: Record<string, { stepIndex: number; zone: string; label: string }> = {
+  turn_prone: { stepIndex: 0, zone: 'head_tilt', label: 'B1: Úp đầu thấp hơn ngực' },
+  back_blows: { stepIndex: 1, zone: 'back_zone', label: 'B2: 5 cái vỗ lưng' },
+  back_blow: { stepIndex: 1, zone: 'back_zone', label: 'B2: 5 cái vỗ lưng' },
+  turn_supine: { stepIndex: 2, zone: 'forearm_support', label: 'B3: Kẹp 2 tay lật ngửa' },
+  chest_thrusts: { stepIndex: 3, zone: 'chest_zone', label: 'B4: 5 cái ấn ngực 2 ngón' },
+  chest_thrust: { stepIndex: 3, zone: 'chest_zone', label: 'B4: 5 cái ấn ngực 2 ngón' },
+};
+
+type DemoLessonResult = Pick<
+  VrLessonReport,
+  'statusLabel' | 'score' | 'totalSeconds' | 'errorMessage' | 'feedback' | 'hotspotZone' | 'stepIndex'
+> & { reactionSeconds?: number };
+
+/** Kết quả mẫu cho 2 mã demo (cả bản offline lẫn bản backend seed cùng mã). */
+const DEMO_VR_CURRICULUM: Record<string, Partial<Record<string, DemoLessonResult>>> = {
+  '482910': {
+    seq_daily_cradle: {
+      statusLabel: '✓ Đã tập trên VR',
+      score: 95,
+      totalSeconds: 18.0,
+      errorMessage: null,
+      feedback: 'Đỡ trọn gáy và mông bé vững vàng, nhịp đung đưa êm',
+      hotspotZone: null,
+      stepIndex: 0,
+    },
+    seq_daily_burp_crib: {
+      statusLabel: '⚠ Đã tập trên VR (Có 1 lỗi nhỏ)',
+      score: 78,
+      totalSeconds: 24.5,
+      errorMessage: 'Nhịp vỗ lưng hơi nhanh ở 2 nhịp đầu (cần khum tay vỗ chậm 50–60 nhịp/phút)',
+      feedback: 'Đặt bé nằm ngửa trong cũi trống đã đúng chuẩn phòng SIDS.',
+      hotspotZone: 'back_zone',
+      stepIndex: 0,
+    },
+    seq_choking: {
+      statusLabel: '⚠ Đã tập trên VR (Có 1 lỗi góc đầu)',
+      score: 82,
+      totalSeconds: 28.5,
+      reactionSeconds: 3.4,
+      errorMessage: 'Bước 1 lúc mới lật úp đầu bé còn hơi ngang, cần hạ cổ tay để đầu thấp hơn ngực 25°',
+      feedback: 'Nhịp 5 vỗ lưng – 5 ấn ngực 2 ngón đều tay, không làm rơi bé.',
+      hotspotZone: 'head_tilt',
+      stepIndex: 0,
+    },
+  },
+  '251126': {
+    seq_daily_cradle: {
+      statusLabel: '✓ Đã tập trên VR (Đạt chuẩn)',
+      score: 98,
+      totalSeconds: 16.2,
+      errorMessage: null,
+      feedback: 'Không mắc lỗi. Đỡ gáy – cổ – lưng thẳng trục, đung đưa êm.',
+      hotspotZone: null,
+      stepIndex: 0,
+    },
+    seq_daily_burp_crib: {
+      statusLabel: '✓ Đã tập trên VR (Đạt chuẩn)',
+      score: 94,
+      totalSeconds: 20.0,
+      errorMessage: null,
+      feedback: 'Không mắc lỗi, đặt cũi trống chuẩn phòng SIDS.',
+      hotspotZone: null,
+      stepIndex: 0,
+    },
+    seq_spitup_tilt: {
+      statusLabel: '✓ Đã tập trên VR (Đạt chuẩn)',
+      score: 92,
+      totalSeconds: 15.4,
+      errorMessage: null,
+      feedback: 'Nghiêng nguyên khối đầu–thân kịp thời.',
+      hotspotZone: null,
+      stepIndex: 0,
+    },
+    seq_choking: {
+      statusLabel: '✓ Đã tập trên VR (Đạt chuẩn 4/4 bước)',
+      score: 96,
+      totalSeconds: 22.8,
+      reactionSeconds: 2.1,
+      errorMessage: null,
+      feedback: 'Hoàn thành 5 vỗ lưng – 5 ấn ngực chuẩn xác không lỗi.',
+      hotspotZone: null,
+      stepIndex: 0,
+    },
+  },
+};
+
+function buildVrBadgeLabel(status: VrLessonStatus, score: number | null, errorCount: number): string {
+  if (status === 'not_practiced') return 'VR: Chưa tập';
+  const pts = score !== null ? `${score}đ` : 'Đã tập';
+  return status === 'has_errors' ? `VR: ${pts} · ${errorCount} lỗi cần ôn` : `VR: ${pts} · Đạt`;
+}
+
+function buildVrStepLines(vrSession: VrSessionDetail): VrLessonStepLine[] {
+  return (vrSession.steps ?? []).map((st) => ({
+    id: st.id,
+    label: VR_STEP_TO_3D[st.id]?.label ?? VR_STEP_TO_3D[st.action]?.label ?? st.action,
+    done: st.done,
+    required: st.required,
+    completedAtSecond: st.completedAtSecond,
+    hasError: (vrSession.errors ?? []).some((e) => e.stepId === st.id || e.action === st.id),
+  }));
+}
+
+/** Đoán bài 3D mà buổi VR thật đã tập dựa vào scenarioId (hiện kính chỉ có bài sơ cứu sặc). */
+function guessSequenceForScenario(scenarioId: string): string {
+  const id = (scenarioId ?? '').toLowerCase();
+  if (/seizure|fever|co_giat/.test(id)) return 'seq_seizure';
+  if (/spit|tro_sua/.test(id)) return 'seq_spitup_tilt';
+  if (/burp|crib|sleep/.test(id)) return 'seq_daily_burp_crib';
+  if (/cradle|soothe|hold/.test(id)) return 'seq_daily_cradle';
+  return 'seq_choking';
+}
+
+function notPracticedLesson(sequenceId: string, title: string): VrLessonReport {
+  return {
+    sequenceId,
+    lessonTitle: title,
+    status: 'not_practiced',
+    statusLabel: 'Chưa tập trên kính VR',
+    badgeLabel: buildVrBadgeLabel('not_practiced', null, 0),
+    score: null,
+    scoreEstimated: false,
+    totalSeconds: null,
+    reactionSeconds: null,
+    errorCount: 0,
+    errorMessage: null,
+    feedback: 'Hãy đeo kính VR hoặc mở 3D/Camera bên dưới để tập',
+    hotspotZone: null,
+    stepIndex: 0,
+    steps: [],
+  };
+}
+
+/** Ánh xạ 1 buổi VR thật (backend) thành báo cáo của bài đã tập. */
+function buildLessonFromRealSession(vrSession: VrSessionDetail, sequenceId: string, title: string): VrLessonReport {
+  const errors = vrSession.errors ?? [];
+  const notes = vrSession.gentleNotes ?? [];
+  const steps = buildVrStepLines(vrSession);
+  const incomplete = (vrSession.steps ?? []).filter((s) => !s.completed).length;
+  let score = 100 - errors.length * 12 - incomplete * 15 - (vrSession.reactionSeconds > 3 ? 5 : 0);
+  if (vrSession.aborted) score = Math.min(score, 40);
+  score = Math.max(0, Math.min(100, Math.round(score)));
+
+  const firstErr = errors[0];
+  const remember = notes.find((n) => n.kind === 'remember');
+  const praise = notes.find((n) => n.kind === 'praise');
+  const seq = findSequence3D(sequenceId);
+  let hotspotZone: string | null = null;
+  let stepIndex = 0;
+  const mapped = firstErr ? VR_STEP_TO_3D[firstErr.stepId] ?? VR_STEP_TO_3D[firstErr.action] : undefined;
+  if (mapped && sequenceId === 'seq_choking') {
+    hotspotZone = mapped.zone;
+    stepIndex = mapped.stepIndex;
+  } else if (remember) {
+    hotspotZone = remember.hotspotZone;
+    const idx = seq?.steps.findIndex((s) => s.hotspotZone === remember.hotspotZone) ?? -1;
+    stepIndex = idx >= 0 ? idx : 0;
+  }
+
+  const errorCount = Math.max(errors.length || (remember ? 1 : 0), incomplete);
+  const status: VrLessonStatus = errorCount > 0 || vrSession.aborted ? 'has_errors' : 'passed';
+  const doneSteps = steps.length - incomplete;
+  const statusLabel =
+    status === 'passed'
+      ? `✓ Đã tập trên VR (Đạt chuẩn${steps.length ? ` ${doneSteps}/${steps.length} bước` : ''})`
+      : vrSession.aborted
+        ? '⚠ Đã tập trên VR (Dừng giữa chừng)'
+        : `⚠ Đã tập trên VR (Có ${errorCount} lỗi)`;
+
+  return {
+    sequenceId,
+    lessonTitle: title,
+    status,
+    statusLabel,
+    badgeLabel: buildVrBadgeLabel(status, score, Math.max(errorCount, 1)),
+    score,
+    scoreEstimated: true,
+    totalSeconds: vrSession.totalSeconds,
+    reactionSeconds: vrSession.reactionSeconds,
+    errorCount,
+    errorMessage: firstErr?.message ?? remember?.detail ?? (vrSession.aborted ? 'Buổi tập dừng trước khi xong các bước.' : null),
+    feedback: praise?.detail ?? praise?.title ?? (status === 'passed' ? 'Hoàn thành đúng các bước, không lỗi.' : ''),
+    hotspotZone,
+    stepIndex,
+    steps,
+  };
+}
+
+/**
+ * Tổng hợp kết quả các bài cốt lõi trên kính VR từ 1 mã buổi tập.
+ * - Mã mẫu #482910 / #251126: dùng bảng kết quả mẫu cho cả 4 bài.
+ * - Mã thật khác: ánh xạ buổi VR vào đúng bài (mặc định seq_choking), các bài còn lại "Chưa tập".
+ */
+export function getVrCourseCurriculumReport(
+  vrSession: VrSessionDetail | null,
+  options: { includeSeizure?: boolean } = {}
+): VrCourseCurriculumReport | null {
+  if (!vrSession) return null;
+  const lessonsDef = options.includeSeizure ? [...VR_CORE_LESSONS, VR_SEIZURE_LESSON] : VR_CORE_LESSONS;
+  const demo = DEMO_VR_CURRICULUM[vrSession.claimCode];
+
+  let lessons: VrLessonReport[];
+  if (demo) {
+    lessons = lessonsDef.map(({ sequenceId, title }) => {
+      const r = demo[sequenceId];
+      if (!r) return notPracticedLesson(sequenceId, title);
+      const errorCount = r.errorMessage ? 1 : 0;
+      const status: VrLessonStatus = errorCount > 0 ? 'has_errors' : 'passed';
+      return {
+        sequenceId,
+        lessonTitle: title,
+        status,
+        statusLabel: r.statusLabel,
+        badgeLabel: buildVrBadgeLabel(status, r.score, errorCount),
+        score: r.score,
+        scoreEstimated: false,
+        totalSeconds: r.totalSeconds,
+        reactionSeconds: r.reactionSeconds ?? null,
+        errorCount,
+        errorMessage: r.errorMessage,
+        feedback: r.feedback,
+        hotspotZone: r.hotspotZone,
+        stepIndex: r.stepIndex,
+        steps: sequenceId === 'seq_choking' ? buildVrStepLines(vrSession) : [],
+      };
+    });
+  } else {
+    const practicedSeqId = guessSequenceForScenario(vrSession.scenarioId);
+    // Bài tập thực tế luôn phải hiện (vd: co giật dù đang ở chế độ Mang bầu)
+    const defs = lessonsDef.some((l) => l.sequenceId === practicedSeqId)
+      ? lessonsDef
+      : [...lessonsDef, VR_SEIZURE_LESSON];
+    lessons = defs.map(({ sequenceId, title }) =>
+      sequenceId === practicedSeqId
+        ? buildLessonFromRealSession(vrSession, sequenceId, title)
+        : notPracticedLesson(sequenceId, title)
+    );
+  }
+
+  return {
+    claimCode: vrSession.claimCode,
+    isDemo: Boolean(demo),
+    lessons,
+    practicedCount: lessons.filter((l) => l.status !== 'not_practiced').length,
+    errorLessonCount: lessons.filter((l) => l.status === 'has_errors').length,
+  };
+}
+
+/** Lấy báo cáo VR của 1 bài; undefined nghĩa là bài này không có trong buổi VR (chưa tập). */
+export function findVrLessonReport(
+  report: VrCourseCurriculumReport | null,
+  sequenceId: string
+): VrLessonReport | undefined {
+  return report?.lessons.find((l) => l.sequenceId === sequenceId);
+}
