@@ -77,6 +77,9 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
   const [showAllItems, setShowAllItems] = useState(false);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const [reminderLeaving, setReminderLeaving] = useState(false);
+  const [completingIds, setCompletingIds] = useState<string[]>([]);
+  const [undoingIds, setUndoingIds] = useState<string[]>([]);
+  const [restoredId, setRestoredId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!reminderNotice) return;
@@ -144,15 +147,37 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
     return base;
   }, [showAllItems, timeline.upcoming, recentlyLoggedCat]);
 
-  const handleToggleItem = (item: TimelineTaskItem) => {
-    const nowDone = toggleTimelineTaskDone(babyKey, item.id);
-    if (nowDone && item.category === 'feed' && onMarkFeedLogged) {
-      onMarkFeedLogged();
+  const handleToggleItem = (item: TimelineTaskItem, isCurrentlyDone = false) => {
+    if (!isCurrentlyDone) {
+      if (completingIds.includes(item.id)) return;
+      setCompletingIds((prev) => [...prev, item.id]);
+      window.setTimeout(() => {
+        const nowDone = toggleTimelineTaskDone(babyKey, item.id);
+        if (nowDone && item.category === 'feed' && onMarkFeedLogged) {
+          onMarkFeedLogged();
+        }
+        if (item.id === 'auto-vitamin-d' && onToggleVitaminD) {
+          onToggleVitaminD();
+        }
+        setCompletingIds((prev) => prev.filter((id) => id !== item.id));
+        setTickRev((v) => v + 1);
+      }, 480);
+    } else {
+      if (undoingIds.includes(item.id)) return;
+      setUndoingIds((prev) => [...prev, item.id]);
+      window.setTimeout(() => {
+        toggleTimelineTaskDone(babyKey, item.id);
+        if (item.id === 'auto-vitamin-d' && onToggleVitaminD) {
+          onToggleVitaminD();
+        }
+        setUndoingIds((prev) => prev.filter((id) => id !== item.id));
+        setRestoredId(item.id);
+        setTickRev((v) => v + 1);
+        window.setTimeout(() => {
+          setRestoredId((cur) => (cur === item.id ? null : cur));
+        }, 650);
+      }, 420);
     }
-    if (item.id === 'auto-vitamin-d' && onToggleVitaminD) {
-      onToggleVitaminD();
-    }
-    setTickRev((v) => v + 1);
   };
 
   const handleCreateCustom = (e: React.FormEvent) => {
@@ -314,95 +339,134 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         {visibleItems.map((item, idx) => {
           const isNext = idx === 0;
           const isJustUpdated = Boolean(recentlyLoggedCat && item.category === recentlyLoggedCat);
+          const isCompleting = completingIds.includes(item.id);
+          const isRestored = restoredId === item.id;
           return (
           <div
             key={item.id}
-            className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 transition-colors ${
-              isJustUpdated
-                ? 'bg-[#EDF9F4] border-2 border-[#7ED0AD] shadow-xs'
-                : isNext
-                  ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
-                  : 'bg-[#FCFAF2] border border-[#EFE3EC]'
+            className={`timeline-row-wrap ${
+              isCompleting ? 'is-completing' : isRestored ? 'is-restored' : ''
             }`}
           >
-            <button
-              type="button"
-              onClick={() => handleToggleItem(item)}
-              className="flex items-start gap-2.5 text-left flex-1 min-w-0 group"
-            >
-              <span className="w-6 h-6 mt-0.5 rounded-full border-2 border-[#EB8DB5] bg-white flex items-center justify-center text-xs font-bold text-transparent group-hover:text-[#EB8DB5] flex-shrink-0">
-                ✓
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  {isNext && (
-                    <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
-                      VIỆC TIẾP THEO
-                    </span>
-                  )}
-                  {isJustUpdated && (
-                    <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#247A59] text-white">
-                      ✓ VỪA CẬP NHẬT GIỜ
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
-                    {item.timeLabel}
+            <div className="notice-toast-inner">
+              <div
+                className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 transition-all duration-300 ${
+                  isCompleting
+                    ? 'bg-[#EAF8F1] border-2 border-[#45A582] shadow-xs'
+                    : isRestored
+                      ? 'bg-[#FFF0F6] border-2 border-[#EB8DB5] shadow-xs'
+                      : isJustUpdated
+                        ? 'bg-[#EDF9F4] border-2 border-[#7ED0AD] shadow-xs'
+                        : isNext
+                          ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
+                          : 'bg-[#FCFAF2] border border-[#EFE3EC]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleToggleItem(item, false)}
+                  className="flex items-start gap-2.5 text-left flex-1 min-w-0 group"
+                >
+                  <span
+                    className={`w-6 h-6 mt-0.5 rounded-full border-2 flex items-center justify-center text-xs font-bold flex-shrink-0 transition-all duration-200 ${
+                      isCompleting
+                        ? 'border-[#2E9B73] bg-[#2E9B73] text-white check-circle-pop'
+                        : 'border-[#EB8DB5] bg-white text-transparent group-hover:text-[#EB8DB5]'
+                    }`}
+                  >
+                    ✓
                   </span>
-                  <span className="font-mali text-xs font-bold text-[#352F36]">{item.title}</span>
-                </div>
-                <p className="text-[11px] text-[#6D6370] leading-snug mt-0.5">{item.subtitle}</p>
-              </div>
-            </button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                      {isCompleting ? (
+                        <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2E9B73] text-white">
+                          ✓ ĐÃ HOÀN THÀNH
+                        </span>
+                      ) : (
+                        <>
+                          {isNext && (
+                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
+                              VIỆC TIẾP THEO
+                            </span>
+                          )}
+                          {isRestored && (
+                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#357CA3] text-white">
+                              ↺ VỪA HOÀN TÁC
+                            </span>
+                          )}
+                          {isJustUpdated && (
+                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#247A59] text-white">
+                              ✓ VỪA CẬP NHẬT GIỜ
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
+                        {item.timeLabel}
+                      </span>
+                      <span
+                        className={`font-mali text-xs font-bold transition-all duration-200 ${
+                          isCompleting ? 'text-[#247A59] line-through' : 'text-[#352F36]'
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6D6370] leading-snug mt-0.5">{item.subtitle}</p>
+                  </div>
+                </button>
 
-            <div className="flex items-center gap-1 flex-shrink-0">
-              {item.category === 'prenatal_3d' && onJumpToStudy3D && (
-                <button
-                  type="button"
-                  onClick={onJumpToStudy3D}
-                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#C6E1F2]"
-                >
-                  Mở 3D
-                </button>
-              )}
-              {item.category === 'prenatal_kick' && onJumpToKickCounter && (
-                <button
-                  type="button"
-                  onClick={onJumpToKickCounter}
-                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C95A8A] border border-[#F2C6DC]"
-                >
-                  Đếm đạp
-                </button>
-              )}
-              {item.plannedTimeHm && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadIcsReminder({
-                      title: item.title,
-                      plannedTimeHm: item.plannedTimeHm!,
-                      detail: item.subtitle,
-                    })
-                  }
-                  title="Tải lịch báo chuông điện thoại (.ics)"
-                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#CCE2F2]"
-                >
-                  Chuông
-                </button>
-              )}
-              {item.isCustom && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeCustomTimelineTask(babyKey, item.id);
-                    setTickRev((v) => v + 1);
-                  }}
-                  className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C62849] border border-[#F2C5D1]"
-                >
-                  Xóa
-                </button>
-              )}
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {item.category === 'prenatal_3d' && onJumpToStudy3D && (
+                    <button
+                      type="button"
+                      onClick={onJumpToStudy3D}
+                      className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#C6E1F2]"
+                    >
+                      Mở 3D
+                    </button>
+                  )}
+                  {item.category === 'prenatal_kick' && onJumpToKickCounter && (
+                    <button
+                      type="button"
+                      onClick={onJumpToKickCounter}
+                      className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C95A8A] border border-[#F2C6DC]"
+                    >
+                      Đếm đạp
+                    </button>
+                  )}
+                  {item.plannedTimeHm && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadIcsReminder({
+                          title: item.title,
+                          plannedTimeHm: item.plannedTimeHm!,
+                          detail: item.subtitle,
+                        })
+                      }
+                      title="Tải lịch báo chuông điện thoại (.ics)"
+                      className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#3E7FA3] border border-[#CCE2F2]"
+                    >
+                      Chuông
+                    </button>
+                  )}
+                  {item.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeCustomTimelineTask(babyKey, item.id);
+                        setTickRev((v) => v + 1);
+                      }}
+                      className="font-mali text-[10px] font-bold px-2 py-1 rounded-full bg-white text-[#C62849] border border-[#F2C5D1]"
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
           );
@@ -433,19 +497,38 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
           </button>
           {showCompleted && (
             <div className="mt-2 space-y-1.5 panel-fade-in">
-              {timeline.completed.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleToggleItem(item)}
-                  className="w-full text-left rounded-xl px-3 py-2 bg-[#F2FBF7] border border-[#CBECE0] flex items-center justify-between gap-2"
-                >
-                  <span className="font-mali text-xs font-bold text-[#2B7A5C] line-through">
-                    {item.title}
-                  </span>
-                  <span className="text-[10.5px] font-semibold text-[#4E8F76]">Bấm để hoàn tác</span>
-                </button>
-              ))}
+              {timeline.completed.map((item) => {
+                const isUndoing = undoingIds.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`timeline-row-wrap ${isUndoing ? 'is-undoing' : ''}`}
+                  >
+                    <div className="notice-toast-inner">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleItem(item, true)}
+                        className={`w-full text-left rounded-xl px-3 py-2 border flex items-center justify-between gap-2 transition-all duration-200 ${
+                          isUndoing
+                            ? 'bg-[#FFF0F6] border-[#EB8DB5]'
+                            : 'bg-[#F2FBF7] border-[#CBECE0]'
+                        }`}
+                      >
+                        <span
+                          className={`font-mali text-xs font-bold transition-all ${
+                            isUndoing ? 'text-[#C95A8A]' : 'text-[#2B7A5C] line-through'
+                          }`}
+                        >
+                          {isUndoing ? `↺ Đang khôi phục: ${item.title}` : item.title}
+                        </span>
+                        <span className="text-[10.5px] font-semibold text-[#4E8F76] flex-shrink-0">
+                          {isUndoing ? 'Đưa lên lịch...' : 'Bấm để hoàn tác'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

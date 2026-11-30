@@ -61,6 +61,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     noun: string;
     time: string;
     detail: string;
+    undone?: boolean;
   } | null>(null);
   const [quickLeaving, setQuickLeaving] = useState(false);
 
@@ -110,8 +111,27 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const handleUndoQuickLog = () => {
-    undoLastActivity(babyKey);
-    setQuickNotice(null);
+    const undoneEntry = undoLastActivity(babyKey);
+    if (!undoneEntry) {
+      setQuickLeaving(true);
+      window.setTimeout(() => {
+        setQuickNotice(null);
+        setQuickLeaving(false);
+      }, 380);
+      return;
+    }
+    const cat: TimelineCategory =
+      undoneEntry.type === 'sleep' ? 'sleep' : undoneEntry.type === 'diaper' ? 'diaper' : 'feed';
+    const noun =
+      undoneEntry.type === 'sleep' ? 'giấc ngủ' : undoneEntry.type === 'diaper' ? 'lần thay tã' : 'cữ bú';
+    setQuickLeaving(false);
+    setQuickNotice({
+      cat,
+      noun,
+      time: '',
+      detail: 'Đã khôi phục lại mốc giờ dự kiến trước đó',
+      undone: true,
+    });
   };
 
   const handleToggleVitaminD = () => {
@@ -184,17 +204,31 @@ export const HomePage: React.FC<HomePageProps> = ({
           {quickNotice && (
             <div className={`notice-toast-wrap ${quickLeaving ? 'is-leaving' : 'panel-fade-in'}`}>
               <div className="notice-toast-inner">
-                <div className="rounded-2xl px-3 py-2 bg-[#EAF8F1] border border-[#BFE6D3] flex items-start justify-between gap-2">
-                  <p className="text-[11.5px] font-semibold text-[#247A59] leading-snug">
-                    ✓ Đã ghi {quickNotice.noun} lúc {quickNotice.time} ({quickNotice.detail})
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleUndoQuickLog}
-                    className="font-mali text-[11px] font-bold text-[#C62849] bg-white px-2.5 py-0.5 rounded-full border border-[#F2C5D1] flex-shrink-0"
+                <div
+                  className={`rounded-2xl px-3 py-2 border flex items-start justify-between gap-2 transition-colors duration-300 ${
+                    quickNotice.undone
+                      ? 'bg-[#FFF4F8] border-[#F2C5D8]'
+                      : 'bg-[#EAF8F1] border-[#BFE6D3]'
+                  }`}
+                >
+                  <p
+                    className={`text-[11.5px] font-semibold leading-snug ${
+                      quickNotice.undone ? 'text-[#B8395E]' : 'text-[#247A59]'
+                    }`}
                   >
-                    Hoàn tác
-                  </button>
+                    {quickNotice.undone
+                      ? `↺ Đã hoàn tác ${quickNotice.noun} vừa ghi — ${quickNotice.detail}`
+                      : `✓ Đã ghi ${quickNotice.noun} lúc ${quickNotice.time} (${quickNotice.detail})`}
+                  </p>
+                  {!quickNotice.undone && (
+                    <button
+                      type="button"
+                      onClick={handleUndoQuickLog}
+                      className="font-mali text-[11px] font-bold text-[#C62849] bg-white px-2.5 py-0.5 rounded-full border border-[#F2C5D1] flex-shrink-0 active:scale-95 transition-transform"
+                    >
+                      Hoàn tác
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
