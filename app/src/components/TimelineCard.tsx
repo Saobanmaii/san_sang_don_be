@@ -161,7 +161,7 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         }
         setCompletingIds((prev) => prev.filter((id) => id !== item.id));
         setTickRev((v) => v + 1);
-      }, 480);
+      }, 520);
     } else {
       if (undoingIds.includes(item.id)) return;
       setUndoingIds((prev) => [...prev, item.id]);
@@ -175,8 +175,8 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         setTickRev((v) => v + 1);
         window.setTimeout(() => {
           setRestoredId((cur) => (cur === item.id ? null : cur));
-        }, 650);
-      }, 420);
+        }, 1200);
+      }, 500);
     }
   };
 
@@ -329,37 +329,40 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
         )}
 
       {/* DANH SÁCH VIỆC SẮP TỚI (TICK 1 CHẠM + HẸN CHUÔNG ĐIỆN THOẠI .ICS) */}
-      <div className="space-y-2">
+      <div>
         {timeline.upcoming.length === 0 && (
-          <div className="rounded-2xl p-3 bg-[#F2FBF7] border border-[#CBECE0]">
+          <div className="rounded-2xl p-3 bg-[#F2FBF7] border border-[#CBECE0] mb-2">
             <p className="font-mali text-xs font-bold text-[#2B7A5C]">{timeline.nextSpotlight.title}</p>
             <p className="text-[11px] text-[#4E6F61] mt-0.5 leading-snug">{timeline.nextSpotlight.detail}</p>
           </div>
         )}
         {visibleItems.map((item, idx) => {
-          const isNext = idx === 0;
+          // Ngay khi thẻ trên đang thu gọn (isCompleting), thẻ kế tiếp chuyển mượt từ màu vàng (#FCFAF2) sang hồng (#FFF4F9)
+          const firstActiveIdx = visibleItems.findIndex((it) => !completingIds.includes(it.id));
+          const isNext = idx === (firstActiveIdx >= 0 ? firstActiveIdx : 0);
           const isJustUpdated = Boolean(recentlyLoggedCat && item.category === recentlyLoggedCat);
           const isCompleting = completingIds.includes(item.id);
           const isRestored = restoredId === item.id;
+          const hasTopBadges = isCompleting || isNext || isRestored || isJustUpdated;
           return (
           <div
             key={item.id}
-            className={`timeline-row-wrap ${
+            className={`timeline-row-wrap mb-2 ${
               isCompleting ? 'is-completing' : isRestored ? 'is-restored' : ''
             }`}
           >
             <div className="notice-toast-inner">
               <div
-                className={`rounded-2xl p-2.5 flex items-start justify-between gap-2 transition-all duration-300 ${
+                className={`timeline-card-box rounded-2xl p-2.5 flex items-start justify-between gap-2 ${
                   isCompleting
-                    ? 'bg-[#EAF8F1] border-2 border-[#45A582] shadow-xs'
+                    ? 'bg-[#EAF8F1] border-[#45A582] shadow-xs'
                     : isRestored
-                      ? 'bg-[#FFF0F6] border-2 border-[#EB8DB5] shadow-xs'
+                      ? 'bg-[#FFF0F6] border-[#EB8DB5] shadow-xs'
                       : isJustUpdated
-                        ? 'bg-[#EDF9F4] border-2 border-[#7ED0AD] shadow-xs'
+                        ? 'bg-[#EDF9F4] border-[#7ED0AD] shadow-xs'
                         : isNext
-                          ? 'bg-[#FFF4F9] border-2 border-[#F2CCE0] shadow-xs'
-                          : 'bg-[#FCFAF2] border border-[#EFE3EC]'
+                          ? 'bg-[#FFF4F9] border-[#F2CCE0] shadow-xs'
+                          : 'bg-[#FCFAF2] border-[#EFE3EC]'
                 }`}
               >
                 <button
@@ -377,30 +380,32 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
                     ✓
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                      {isCompleting ? (
-                        <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2E9B73] text-white">
-                          ✓ ĐÃ HOÀN THÀNH
-                        </span>
-                      ) : (
-                        <>
-                          {isNext && (
-                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white">
-                              VIỆC TIẾP THEO
-                            </span>
-                          )}
-                          {isRestored && (
-                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#357CA3] text-white">
-                              ↺ VỪA HOÀN TÁC
-                            </span>
-                          )}
-                          {isJustUpdated && (
-                            <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#247A59] text-white">
-                              ✓ VỪA CẬP NHẬT GIỜ
-                            </span>
-                          )}
-                        </>
-                      )}
+                    <div className={`timeline-badge-slot ${hasTopBadges ? 'is-open' : ''}`}>
+                      <div className="notice-toast-inner flex items-center gap-1.5 flex-wrap">
+                        {isCompleting ? (
+                          <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2E9B73] text-white">
+                            ✓ ĐÃ HOÀN THÀNH
+                          </span>
+                        ) : (
+                          <>
+                            {isNext && (
+                              <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EB8DB5] text-white transition-opacity duration-300">
+                                VIỆC TIẾP THEO
+                              </span>
+                            )}
+                            {isRestored && (
+                              <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#357CA3] text-white transition-opacity duration-300">
+                                ↺ VỪA HOÀN TÁC
+                              </span>
+                            )}
+                            {isJustUpdated && (
+                              <span className="inline-block font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#247A59] text-white transition-opacity duration-300">
+                                ✓ VỪA CẬP NHẬT GIỜ
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-mali text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#EBF6FC] text-[#357CA3]">
@@ -496,26 +501,26 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({
             <span>{showCompleted ? 'Thu gọn ↑' : 'Xem lại ↓'}</span>
           </button>
           {showCompleted && (
-            <div className="mt-2 space-y-1.5 panel-fade-in">
+            <div className="mt-2 panel-fade-in">
               {timeline.completed.map((item) => {
                 const isUndoing = undoingIds.includes(item.id);
                 return (
                   <div
                     key={item.id}
-                    className={`timeline-row-wrap ${isUndoing ? 'is-undoing' : ''}`}
+                    className={`timeline-row-wrap mb-1.5 ${isUndoing ? 'is-undoing' : ''}`}
                   >
                     <div className="notice-toast-inner">
                       <button
                         type="button"
                         onClick={() => handleToggleItem(item, true)}
-                        className={`w-full text-left rounded-xl px-3 py-2 border flex items-center justify-between gap-2 transition-all duration-200 ${
+                        className={`timeline-card-box w-full text-left rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${
                           isUndoing
                             ? 'bg-[#FFF0F6] border-[#EB8DB5]'
                             : 'bg-[#F2FBF7] border-[#CBECE0]'
                         }`}
                       >
                         <span
-                          className={`font-mali text-xs font-bold transition-all ${
+                          className={`font-mali text-xs font-bold transition-colors duration-300 ${
                             isUndoing ? 'text-[#C95A8A]' : 'text-[#2B7A5C] line-through'
                           }`}
                         >
