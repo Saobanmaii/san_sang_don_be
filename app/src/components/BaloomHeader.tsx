@@ -11,10 +11,6 @@ interface BaloomHeaderProps {
   leftAction?: React.ReactNode;
 }
 
-/**
- * Header Baloom v5: giữ đường lượn sóng pastel đặc trưng nhưng đặt tiêu đề góc phải
- * trên nền mây kem mờ độ tương phản cao (> 9:1 WCAG AAA) để đọc sắc nét trên mọi màn hình.
- */
 export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
   title,
   subtitle,
@@ -24,29 +20,20 @@ export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
   leftAction,
 }) => {
   const t = getThemeTokens(gender);
+  const waveColor = nightMode
+    ? `color-mix(in srgb, ${t.blobMain} 20%, #192235)`
+    : `color-mix(in srgb, ${t.blobMain} 94%, #5C536A)`;
 
   return (
     <header
-      className="relative w-full h-[108px] flex-shrink-0 overflow-hidden select-none z-20"
+      className="relative z-20 w-full shrink-0 select-none"
       style={{ viewTransitionName: 'baloom-header' }}
     >
-      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 430 130" preserveAspectRatio="none">
-        <path
-          d="M0,0 L430,0 L430,108 C365,134 270,124 214,82 C164,44 68,62 0,40 Z"
-          fill={t.blobSecondary}
-          opacity={nightMode ? 0.45 : 0.72}
-          style={{ transition: 'fill 0.35s ease, opacity 0.3s ease' }}
-        />
-        <path
-          d="M0,0 L430,0 L430,96 C388,128 282,130 232,80 C188,36 74,52 0,26 Z"
-          fill={t.blobMain}
-          opacity={nightMode ? 0.78 : 0.94}
-          style={{ transition: 'fill 0.35s ease, opacity 0.3s ease' }}
-        />
-      </svg>
-
-      <div className="relative z-10 h-full px-4 pt-3 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 pt-0.5 flex-shrink-0">
+      <div
+        className="flex items-center gap-3 px-4 pt-4 pb-2"
+        style={{ backgroundColor: waveColor }}
+      >
+        <div className="flex shrink-0 items-center gap-2">
           {leftAction}
           <button
             type="button"
@@ -64,28 +51,27 @@ export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
         </div>
 
         <div
-          className="text-right max-w-[72%] px-3.5 py-1.5 rounded-2xl shadow-xs backdrop-blur-xs"
-          style={{
-            background: nightMode ? 'rgba(22, 29, 46, 0.88)' : 'rgba(255, 253, 250, 0.92)',
-            border: nightMode ? '1px solid rgba(116, 144, 196, 0.35)' : '1px solid rgba(235, 141, 181, 0.35)',
-          }}
+          className="min-w-0 flex-1 text-right text-white [overflow-wrap:anywhere]"
+          style={{ textShadow: nightMode ? undefined : '0 1px 2px rgb(53 43 63 / 55%), 0 0 1px rgb(53 43 63 / 65%)' }}
         >
-          <h1
-            className="font-mali text-lg sm:text-[19px] font-bold leading-tight"
-            style={{ color: nightMode ? '#F5F8FF' : '#332836' }}
-          >
+          <h1 className="font-mali text-[clamp(1.125rem,4.8vw,1.3125rem)] font-bold leading-tight text-balance">
             {title}
           </h1>
           {subtitle ? (
-            <p
-              className="font-quicksand text-[11px] font-bold mt-0.5 leading-tight"
-              style={{ color: nightMode ? '#B9C7E2' : '#65556A' }}
-            >
+            <p className="font-quicksand mt-1 text-xs font-semibold leading-snug text-pretty">
               {subtitle}
             </p>
           ) : null}
         </div>
       </div>
+      <svg aria-hidden="true" className="block h-7 w-full" viewBox="0 0 430 28" preserveAspectRatio="none">
+        <path
+          d="M0 0H430V15C340 37 252 22 177 14C109 7 43 14 0 5Z"
+          fill={t.blobSecondary}
+          opacity={nightMode ? 0.35 : 0.72}
+        />
+        <path d="M0 0H430V9C343 29 260 17 183 9C103 1 46 9 0 2Z" fill={waveColor} />
+      </svg>
     </header>
   );
 };

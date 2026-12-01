@@ -13,6 +13,7 @@ Quy trình (ai giữ file nào, checkpoint, failover khi hết quota): [CLAUDE.m
 
 | Trạng thái | Ai | Việc | Ghi chú |
 |---|---|---|---|
+| doing | [claude] | Danh bạ khẩn cấp: bỏ nút cứng "Chồng / Vợ", "Ông / Bà"; người dùng tự nhập Tên + Mối quan hệ / Vai trò + SĐT | Đã sửa app/src/App.tsx (form modal + hiển thị Tên kèm tag quan hệ), app/src/pages/SosQuickPage.tsx (nút "+ Thêm số người thân gọi nhanh" mở form tại chỗ), thêm app/src/utils/contactLabel.ts (getContactLabel, RELATION_SUGGESTIONS). Còn: chạy `npm --prefix app run build` (chờ người dùng cấp quyền) |
 | doing | [người dùng] | Gửi builds/pino-v0.1.3.apk (56,8 MB) cho em test lại: bế cẳng tay, kẹp lật, bé lăn, vỗ/ấn đếm đủ, bé tự nhiên | Build OK 21/11. Có: bế bằng cẳng tay, kẹp 2 tay để lật, đặt bé xuống, bé không lăn, lỗi "làm rơi bé", animation vật lý, vỗ nhạy + vòng sáng/tiếng/số đếm. Tay giả lập: ĐẠT 0 lỗi; bài rơi ghi đúng lỗi. Video: assets/video/demo-vr-so-cuu-sac.mp4 |
 | todo | [người dùng] | Duyệt bảng 8 chức năng app (docs/PHAN-TICH-KHAO-SAT.docx mục 6) | Chặn việc code web app và backend |
 | todo | [người dùng] | Chốt: tìm 1 bác sĩ nhi duyệt nội dung, hay không bao giờ ghi "bác sĩ duyệt" | Mục 10 của file phân tích |
@@ -38,6 +39,7 @@ Quy trình (ai giữ file nào, checkpoint, failover khi hết quota): [CLAUDE.m
 | done | [antigravity] | **Nhận bàn giao từ [claude] 23/11 (Claude sắp hết quota).** Bảng chức năng chi tiết app + hợp đồng API (DTO, endpoint) | Người dùng đã chốt 7 chức năng (Mang bầu → 3 tuổi, ưu tiên Bé khóc mãi, Mô hình 3D 360°, Sổ tay 3D từ VR, bỏ thẻ ông bà) + Style Baloom (Hồng + Xanh nước biển dịu, chuyển Bé trai/Bé gái, font Mali + Quicksand). Đã viết xong hợp đồng tại `docs/API.md` |
 | done | [antigravity] | **Nhận bàn giao từ [claude] 23/11.** Backend Spring Boot: làm tiếp khung trong `backend/` | Hoàn thiện toàn bộ entity (`UserAccount`, `VrSession`, `VrStepRecord`, `VrErrorRecord`), repository, `SecurityConfig` (JWT HS256, public endpoints không ép đăng nhập), `CareContentService` (nguồn Bộ Y tế/BV Nhi TW/WHO/AHA + lọc cờ đỏ 115), `VrSessionService` (khớp `SessionResult.cs` + sinh lời dặn nhẹ nhàng 3D), `DemoDataSeeder` (mã mẫu `482910` & `251126`), 3 REST controllers và `PinoBackendTests` (3/3 PASS). Đang chạy song song cùng `app/` |
 | done | [claude] | **v4 PHA 1 (24/11):** sửa 5 lỗi y khoa backend + tầng dữ liệu/logic TypeScript + kiểm định v4 | Đã sửa 5 lỗi y khoa trong `CareContentService.java` và `VrSessionService.java` (Antigravity sửa regex lookbehind Java 17 và chạy `mvn test` → 3/3 PASS, đã khởi động lại server `:8080`), hoàn thiện `types.ts` + `data/*`, và thực hiện review độc lập bản v4 cùng `[codex]`. Mọi lỗi nghiêm trọng/cao từ review đã được sửa và kiểm qua `npm run build` + QA trình duyệt. |
+| doing | [claude] | Sổ tay VR tổng hợp 4 bài + khối Camera AI & kết quả VR trong trang chi tiết bài 3D (người dùng giao trực tiếp, 30/11) | File: `app/src/data/sequences3d.ts` (thêm `getVrCourseCurriculumReport`, `findVrLessonReport`), `app/src/pages/StudyHubPage.tsx`. Xong: helper + bảng tổng hợp VR + badge thẻ bài + khối Camera AI + thẻ kết quả VR 3 trường hợp. Còn: chạy `npm run build` (phiên này bị chặn quyền chạy lệnh), review Codex (chưa được cấp quyền gọi), xóa file tạm `app/.tmp-vr-block.txt` |
 | todo | [claude] | V10 gửi `SessionResult` lên backend | Sau khi có API |
 | todo | [claude] | Chỉnh ngưỡng nhận diện vỗ/ấn (tốc độ, độ sâu, khoảng chạm) theo test trên kính thật | `Hands/BabyActionRecognizer.cs`. Hiện là số ước lượng |
 | todo | [claude] | Thay `choking_demo.json` bằng spec chính thức của Huy + kịch bản dỗ khóc, vỗ ợ hơi | Chờ spec của Huy và bảng chức năng |
@@ -49,6 +51,8 @@ Quy trình (ai giữ file nào, checkpoint, failover khi hết quota): [CLAUDE.m
 
 | Trạng thái | Ai | Việc | Ghi chú |
 |---|---|---|---|
+| done | [codex] | Bỏ khung viên thuốc ở tiêu đề web app (giao trực tiếp, 30/11) | `app/src/components/BaloomHeader.tsx` · Chữ nằm trực tiếp trên nền, sóng nằm dưới nội dung. TypeScript và Vite build đạt. Đã kiểm trên Chrome ở độ rộng 320, 390, 440 px với giao diện xanh/hồng và chế độ sáng/tối. |
+| done | [codex] | Chỉnh bản trên máy: chữ trắng, nền pastel đậm nhẹ ở thanh tiêu đề | `app/src/components/BaloomHeader.tsx` · TypeScript đạt. Đã kiểm trên Chrome ở 320, 390 và 440 px với nền xanh/hồng. Chờ người dùng chốt màu trước khi deploy. |
 | todo | [codex] | PlayMode test cho ScenarioRunner: tách asmdef cho `vr/Assets/PIno/Scripts` + thư mục test `vr/Assets/PIno/Tests/` | Hiện kiểm bằng menu Auto-run. Không điều khiển Unity khi người khác `giữ Unity` |
 | todo | [codex] | Review độc lập từng khối khi [claude] hoặc [antigravity] làm xong | Gọi qua `ask_codex`/`codex_review`, review lớn dùng script để có biên bản |
 | todo | [codex] | Unit test backend và web khi có logic | Sau backend |
