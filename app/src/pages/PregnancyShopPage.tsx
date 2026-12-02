@@ -9,9 +9,11 @@ import {
   type BudgetTier,
 } from '../data/pregnancyData';
 import { normalizeVn } from '../data/smartLookupEngine';
+import { idleChip, NIGHT_TONES, pickNight } from '../utils/nightTone';
 
 interface PregnancyShopPageProps {
   gender: GenderTheme;
+  nightMode?: boolean;
   checkedIds: string[];
   onToggleChecked: (id: string) => void;
 }
@@ -39,10 +41,14 @@ function formatVnd(amount: number): string {
 
 export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
   gender,
+  nightMode = false,
   checkedIds,
   onToggleChecked,
 }) => {
   const t = getThemeTokens(gender);
+  const night = nightMode;
+  const shopChipIdle = idleChip(night, { bg: '#FCFAF2', fg: '#584E5C', border: '#E7DAE4' });
+  const budgetIdle = idleChip(night, { bg: '#FFFFFF', fg: '#5E5361', border: '#EDE1EA' });
   const [budget, setBudget] = useState<BudgetTier>('standard');
   const [groupFilter, setGroupFilter] = useState<ShopFilterTab>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'todo' | 'done'>('all');
@@ -86,7 +92,7 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
   }, [groupFilter, statusFilter, checkedIds, normalizedQuery]);
 
   return (
-    <div className="px-4 pt-2 pb-8 space-y-3.5">
+    <div className="nm-scope px-4 pt-2 pb-8 space-y-3.5">
       {/* 1. BỘ CHỌN NGÂN SÁCH + DỰ TOÁN THÔNG MINH */}
       <div className="tilted-card-wrap">
         <div className="tilted-backing tilted-backing-right" style={{ background: t.tiltedGradientB }} />
@@ -115,9 +121,9 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                   onClick={() => setBudget(b.id)}
                   className="rounded-2xl py-2 px-2 text-center border transition-all active:scale-95"
                   style={{
-                    background: active ? t.ctaGradient : '#FFFFFF',
-                    color: active ? '#FFFFFF' : '#5E5361',
-                    borderColor: active ? 'transparent' : '#EDE1EA',
+                    background: active ? t.ctaGradient : budgetIdle.bg,
+                    color: active ? '#FFFFFF' : budgetIdle.fg,
+                    borderColor: active ? 'transparent' : budgetIdle.border,
                   }}
                 >
                   <div className="font-mali text-xs font-bold">{b.label}</div>
@@ -173,9 +179,9 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
             onClick={() => setShowFilters((v) => !v)}
             className="font-mali text-xs font-bold px-3 py-2 rounded-2xl border flex items-center gap-1.5 flex-shrink-0 transition-all active:scale-95"
             style={{
-              background: showFilters || activeFilterCount > 0 ? '#4B96BD' : '#FCFAF2',
-              color: showFilters || activeFilterCount > 0 ? '#FFFFFF' : '#584E5C',
-              borderColor: showFilters || activeFilterCount > 0 ? 'transparent' : '#E7DAE4',
+              background: showFilters || activeFilterCount > 0 ? '#4B96BD' : shopChipIdle.bg,
+              color: showFilters || activeFilterCount > 0 ? '#FFFFFF' : shopChipIdle.fg,
+              borderColor: showFilters || activeFilterCount > 0 ? 'transparent' : shopChipIdle.border,
             }}
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
@@ -245,9 +251,9 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                       onClick={() => setGroupFilter(chip.id)}
                       className="font-mali text-xs font-bold px-3 py-1.5 rounded-xl border text-center transition-all active:scale-95"
                       style={{
-                        background: active ? '#4B96BD' : '#FCFAF2',
-                        color: active ? '#FFFFFF' : '#584E5C',
-                        borderColor: active ? 'transparent' : '#E7DAE4',
+                        background: active ? '#4B96BD' : shopChipIdle.bg,
+                        color: active ? '#FFFFFF' : shopChipIdle.fg,
+                        borderColor: active ? 'transparent' : shopChipIdle.border,
                       }}
                     >
                       {chip.label}
@@ -336,10 +342,15 @@ export const PregnancyShopPage: React.FC<PregnancyShopPageProps> = ({
                         aria-pressed={checked}
                         onClick={() => onToggleChecked(item.id)}
                         className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full flex-shrink-0 transition-all active:scale-95"
-                        style={{
-                          background: checked ? '#45A582' : '#FFF0F6',
-                          color: checked ? '#FFFFFF' : '#C95A8A',
-                        }}
+                        style={
+                          checked
+                            ? { background: '#45A582', color: '#FFFFFF' }
+                            : pickNight(
+                                night,
+                                { background: '#FFF0F6', color: '#C95A8A' },
+                                { background: NIGHT_TONES.pink.bg, color: NIGHT_TONES.pink.fg },
+                              )
+                        }
                       >
                         {checked ? '✓ Đã có' : 'Đánh dấu đã có'}
                       </button>

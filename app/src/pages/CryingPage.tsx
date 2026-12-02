@@ -9,23 +9,25 @@ import {
   getHeadToToeChecks,
 } from '../data/cryingTriageData';
 import { formatMinutesAgo, getBabyKey, getTodayActivitySummary } from '../data/activityTracker';
+import { idleChip, NIGHT, NIGHT_TONES, pickNight, type ToneName, toneFor } from '../utils/nightTone';
 
 interface CryingPageProps {
   babyName: string;
   babyBirthDate: string;
   ageWeeks: number;
   gender: GenderTheme;
+  nightMode?: boolean;
   activityVersion: number;
   onOpen3D: (poseId: string) => void;
   onOpenSos: (scenarioId?: string) => void;
   onOpenContactsModal: () => void;
 }
 
-const SOUND_TRACKS: { id: SoothingTrackId; label: string; tag: string; color: string; bg: string }[] = [
-  { id: 'shhh', label: 'Tiếng Shhh', tag: 'Cắt khóc nhanh', color: '#C95A8A', bg: '#FFF0F6' },
-  { id: 'rain', label: 'Mưa rơi nhẹ', tag: 'Giữ ngủ sâu', color: '#3E7FA3', bg: '#EDF7FC' },
-  { id: 'heartbeat', label: 'Nhịp tim mẹ', tag: 'Bé 0–2 tháng', color: '#8E5A83', bg: '#F7EFF6' },
-  { id: 'fan', label: 'Quạt êm dịu', tag: 'Át tiếng ồn', color: '#45808E', bg: '#ECF8F8' },
+const SOUND_TRACKS: { id: SoothingTrackId; label: string; tag: string; color: string; bg: string; nightTone: ToneName }[] = [
+  { id: 'shhh', label: 'Tiếng Shhh', tag: 'Cắt khóc nhanh', color: '#C95A8A', bg: '#FFF0F6', nightTone: 'pink' },
+  { id: 'rain', label: 'Mưa rơi nhẹ', tag: 'Giữ ngủ sâu', color: '#3E7FA3', bg: '#EDF7FC', nightTone: 'blue' },
+  { id: 'heartbeat', label: 'Nhịp tim mẹ', tag: 'Bé 0–2 tháng', color: '#8E5A83', bg: '#F7EFF6', nightTone: 'pink' },
+  { id: 'fan', label: 'Quạt êm dịu', tag: 'Át tiếng ồn', color: '#45808E', bg: '#ECF8F8', nightTone: 'green' },
 ];
 
 const CAUSE_IMAGES: Record<string, string> = {
@@ -51,11 +53,20 @@ export const CryingPage: React.FC<CryingPageProps> = ({
   babyBirthDate,
   ageWeeks,
   gender,
+  nightMode = false,
   activityVersion,
   onOpen3D,
   onOpenSos,
 }) => {
   const t = getThemeTokens(gender);
+  const night = nightMode;
+  const timerIdle = idleChip(night, { bg: '#F4F7FA', fg: '#5E7789', border: 'transparent' });
+  const yesIdle = pickNight(
+    night,
+    { bg: '#FFFFFF', fg: '#C95A8A', border: '#F2BDD4' },
+    { bg: NIGHT.raised, fg: NIGHT_TONES.pink.fg, border: NIGHT_TONES.pink.border },
+  );
+  const noIdle = idleChip(night, { bg: '#FFFFFF', fg: '#6A7B75', border: '#D5E5DF' });
   const [mixerState, setMixerState] = useState(() => soundEngine.getState());
   const [selectedTimerMin, setSelectedTimerMin] = useState<number>(0);
 
@@ -86,50 +97,55 @@ export const CryingPage: React.FC<CryingPageProps> = ({
 
   const getFeverVerdict = () => {
     if (temp < 36.0) {
+      const p = toneFor(night, { bg: '#E8F4FD', border: '#9ACCEB', fg: '#2F6F9E' }, 'blue');
       return {
         badge: 'Hạ thân nhiệt (< 36°C)',
-        color: '#2F6F9E',
-        bg: '#E8F4FD',
-        border: '#9ACCEB',
+        color: p.fg,
+        bg: p.bg,
+        border: p.border,
         headline: 'Thân nhiệt thấp bất thường — Ủ ấm da kề da ngay và đưa bé đi khám!',
         escalate: true,
       };
     }
     if (temp < 37.5) {
+      const p = toneFor(night, { bg: '#EDF9F4', border: '#A7DFC7', fg: '#247A59' }, 'green');
       return {
         badge: 'Bình thường (36,0 – 37,4°C)',
-        color: '#247A59',
-        bg: '#EDF9F4',
-        border: '#A7DFC7',
+        color: p.fg,
+        bg: p.bg,
+        border: p.border,
         headline: 'Thân nhiệt ổn định. Giữ phòng thoáng ~26–28°C, không ủ quá nhiều lớp.',
         escalate: false,
       };
     }
     if (ageWeeks < 13 && temp >= 38.0) {
+      const p = toneFor(night, { bg: '#FFF0F3', border: '#EC7892', fg: '#C62849' }, 'red');
       return {
         badge: 'CỜ ĐỎ: Trẻ < 3 tháng sốt ≥ 38°C',
-        color: '#C62849',
-        bg: '#FFF0F3',
-        border: '#EC7892',
+        color: p.fg,
+        bg: p.bg,
+        border: p.border,
         headline: 'Đưa bé đi bệnh viện khám NGAY hôm nay (không tự cho uống thuốc hạ sốt tại nhà)!',
         escalate: true,
       };
     }
     if (temp >= 38.5) {
+      const p = toneFor(night, { bg: '#FFF2F5', border: '#F09BB0', fg: '#C62849' }, 'red');
       return {
         badge: 'Sốt cao ≥ 38,5°C',
-        color: '#C62849',
-        bg: '#FFF2F5',
-        border: '#F09BB0',
+        color: p.fg,
+        bg: p.bg,
+        border: p.border,
         headline: 'Mặc đồ thoáng mỏng, cho bé bú/uống thêm nước và hỏi bác sĩ nhi về hướng hạ sốt an toàn.',
         escalate: true,
       };
     }
+    const p = toneFor(night, { bg: '#FFF8E8', border: '#F2D28B', fg: '#A86414' }, 'amber');
     return {
       badge: 'Ấm nhẹ (37,5 – 38,4°C)',
-      color: '#A86414',
-      bg: '#FFF8E8',
-      border: '#F2D28B',
+      color: p.fg,
+      bg: p.bg,
+      border: p.border,
       headline: 'Nới bớt 1 lớp áo/chăn, cho bé bú thêm và đo lại sau 30 phút (trẻ < 3 tháng nên đi khám sớm).',
       escalate: ageWeeks < 13,
     };
@@ -138,7 +154,7 @@ export const CryingPage: React.FC<CryingPageProps> = ({
   const fever = getFeverVerdict();
 
   return (
-    <div className="px-4 pt-2 pb-8 space-y-4">
+    <div className="nm-scope px-4 pt-2 pb-8 space-y-4">
       {/* 1. KIỂM TRA DẤU HIỆU NGUY HIỂM (CỜ ĐỎ) TRƯỚC TIÊN */}
       <div className="rounded-[22px] p-3.5 bg-[#FFF2F5] border border-[#F4BCCB] space-y-2">
         <div className="font-mali text-xs font-bold text-[#C62849]">
@@ -162,7 +178,7 @@ export const CryingPage: React.FC<CryingPageProps> = ({
       <div className="baloom-card baloom-surface p-4 border border-[#F0DFEB] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
+            <h2 className="font-mali text-sm font-bold" style={{ color: night ? NIGHT_TONES.pink.fg : t.labelColor }}>
               Âm thanh ru êm 1 chạm
             </h2>
             <p className="text-[11px] baloom-subtext text-[#736877]">
@@ -183,6 +199,7 @@ export const CryingPage: React.FC<CryingPageProps> = ({
         <div className="grid grid-cols-2 gap-2">
           {SOUND_TRACKS.map((tr) => {
             const playing = mixerState.activeTrack === tr.id;
+            const idleTrack = toneFor(night, { bg: tr.bg, border: '#ECE0E9', fg: tr.color }, tr.nightTone);
             return (
               <button
                 key={tr.id}
@@ -190,9 +207,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                 onClick={() => soundEngine.toggleTrack(tr.id)}
                 className="rounded-2xl p-2.5 text-left border transition-all active:scale-95 flex items-center justify-between gap-2"
                 style={{
-                  background: playing ? tr.color : tr.bg,
-                  color: playing ? '#FFFFFF' : tr.color,
-                  borderColor: playing ? 'transparent' : '#ECE0E9',
+                  background: playing ? tr.color : idleTrack.bg,
+                  color: playing ? '#FFFFFF' : idleTrack.fg,
+                  borderColor: playing ? 'transparent' : idleTrack.border,
                 }}
               >
                 <div className="min-w-0">
@@ -218,8 +235,8 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                 }}
                 className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full"
                 style={{
-                  background: selectedTimerMin === min ? '#4B96BD' : '#F4F7FA',
-                  color: selectedTimerMin === min ? '#FFFFFF' : '#5E7789',
+                  background: selectedTimerMin === min ? '#4B96BD' : timerIdle.bg,
+                  color: selectedTimerMin === min ? '#FFFFFF' : timerIdle.fg,
                 }}
               >
                 {min === 0 ? 'Không hẹn' : `${min}p`}
@@ -240,7 +257,7 @@ export const CryingPage: React.FC<CryingPageProps> = ({
               className="w-16 h-14 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E5ED] flex-shrink-0"
             />
             <div className="min-w-0">
-              <h3 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
+              <h3 className="font-mali text-sm font-bold" style={{ color: night ? NIGHT_TONES.pink.fg : t.labelColor }}>
                 Chạm kiểm tra nhanh 6 lý do hay gặp
               </h3>
               <p className="text-[11px] baloom-subtext text-[#736877]">
@@ -273,13 +290,30 @@ export const CryingPage: React.FC<CryingPageProps> = ({
             const ans = answers[cause.id];
             const isYes = ans === 'yes';
             const isNo = ans === 'no';
+            const cardColors = isYes
+              ? pickNight(
+                  night,
+                  { bg: '#FFF6FA', border: '#EB8DB5' },
+                  { bg: NIGHT_TONES.pink.bg, border: '#EB8DB5' },
+                )
+              : isNo
+                ? pickNight(
+                    night,
+                    { bg: '#F7FAF9', border: '#D5E7DF' },
+                    { bg: NIGHT_TONES.green.bg, border: NIGHT_TONES.green.border },
+                  )
+                : pickNight(
+                    night,
+                    { bg: '#FCFAF2', border: '#EFE2EC' },
+                    { bg: NIGHT.raised, border: NIGHT_TONES.neutral.border },
+                  );
             return (
               <div
                 key={cause.id}
                 className="rounded-2xl p-2.5 border transition-colors space-y-2"
                 style={{
-                  background: isYes ? '#FFF6FA' : isNo ? '#F7FAF9' : '#FCFAF2',
-                  borderColor: isYes ? '#EB8DB5' : isNo ? '#D5E7DF' : '#EFE2EC',
+                  background: cardColors.bg,
+                  borderColor: cardColors.border,
                 }}
               >
                 <div className="flex items-center gap-2.5">
@@ -308,9 +342,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                       }
                       className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full transition-all"
                       style={{
-                        background: isYes ? '#EB8DB5' : '#FFFFFF',
-                        color: isYes ? '#FFFFFF' : '#C95A8A',
-                        border: '1.2px solid #F2BDD4',
+                        background: isYes ? '#EB8DB5' : yesIdle.bg,
+                        color: isYes ? '#FFFFFF' : yesIdle.fg,
+                        border: `1.2px solid ${isYes ? '#EB8DB5' : yesIdle.border}`,
                       }}
                     >
                       {isYes ? 'Có ▴' : 'Có'}
@@ -327,9 +361,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                       }
                       className="font-mali text-[11px] font-bold px-2.5 py-1.5 rounded-full transition-all"
                       style={{
-                        background: isNo ? '#4A997C' : '#FFFFFF',
-                        color: isNo ? '#FFFFFF' : '#6A7B75',
-                        border: '1.2px solid #D5E5DF',
+                        background: isNo ? '#4A997C' : noIdle.bg,
+                        color: isNo ? '#FFFFFF' : noIdle.fg,
+                        border: `1.2px solid ${isNo ? '#4A997C' : noIdle.border}`,
                       }}
                     >
                       {isNo ? 'Không ✕' : 'Không'}
@@ -425,12 +459,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
         <button
           type="button"
           onClick={() => setShowHeadToToe((v) => !v)}
-          className="font-mali w-full py-2 px-3 rounded-full text-xs font-bold border transition-all"
-          style={{
-            background: allSixNo || showHeadToToe ? '#EBF6FC' : '#FCFAF2',
-            color: '#357CA3',
-            borderColor: '#C9E3F4',
-          }}
+          className={`font-mali w-full py-2 px-3 rounded-full text-xs font-bold border border-[#C9E3F4] text-[#357CA3] transition-all ${
+            allSixNo || showHeadToToe ? 'bg-[#EBF6FC]' : 'bg-[#FCFAF2]'
+          }`}
         >
           {showHeadToToe
             ? 'Thu gọn kiểm tra từ đầu đến chân ↑'
@@ -448,11 +479,9 @@ export const CryingPage: React.FC<CryingPageProps> = ({
                   <span className="text-[#4C4350]">{item.detail}</span>
                 </div>
                 <div
-                  className="text-[11px] font-semibold px-2 py-1 rounded-lg"
-                  style={{
-                    background: item.seeDoctor ? '#FFF1F4' : '#FFFFFF',
-                    color: item.seeDoctor ? '#C62849' : '#3E6F8C',
-                  }}
+                  className={`text-[11px] font-semibold px-2 py-1 rounded-lg ${
+                    item.seeDoctor ? 'bg-[#FFF1F4] text-[#C62849]' : 'bg-white text-[#3E6F8C]'
+                  }`}
                 >
                   Xử lý: {item.ifFound}
                 </div>

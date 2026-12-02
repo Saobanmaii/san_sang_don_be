@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 interface SmartIllustrationProps {
   src: string;
@@ -6,6 +6,8 @@ interface SmartIllustrationProps {
   alt: string;
   className?: string;
   motion?: 'none' | 'float' | 'rock' | 'breathe' | 'pat';
+  /** Ảnh cần hiện ngay (thẻ bước SOS): tải sớm, giải mã đồng bộ để đổi bước không nháy trống */
+  priority?: boolean;
 }
 
 /**
@@ -17,14 +19,16 @@ export const SmartIllustration: React.FC<SmartIllustrationProps> = ({
   alt,
   className = '',
   motion = 'none',
+  priority = false,
 }) => {
-  const [currentSrc, setCurrentSrc] = useState(src);
-  const [triedFallback, setTriedFallback] = useState(false);
-
-  useEffect(() => {
-    setCurrentSrc(src);
-    setTriedFallback(false);
-  }, [src]);
+  // Đổi src thì cập nhật ngay trong lượt render (không chờ effect) để không hiện ảnh cũ thêm 1 khung hình
+  const [state, setState] = useState({ src, currentSrc: src, triedFallback: false });
+  if (state.src !== src) {
+    setState({ src, currentSrc: src, triedFallback: false });
+  }
+  const { currentSrc, triedFallback } = state.src === src ? state : { currentSrc: src, triedFallback: false };
+  const setCurrentSrc = (next: string) => setState((s) => ({ ...s, currentSrc: next }));
+  const setTriedFallback = (v: boolean) => setState((s) => ({ ...s, triedFallback: v }));
 
   const motionClass =
     motion === 'float'
@@ -41,8 +45,8 @@ export const SmartIllustration: React.FC<SmartIllustrationProps> = ({
     <img
       src={currentSrc}
       alt={alt}
-      loading="lazy"
-      decoding="async"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
       onError={() => {
         if (!triedFallback && fallbackSrc && currentSrc !== fallbackSrc) {
           setTriedFallback(true);

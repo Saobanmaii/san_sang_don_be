@@ -686,10 +686,26 @@ export const NO_BUY_ITEMS: NoBuyItem[] = [
   },
 ];
 
+const SOS_IMG = '/images/app/baloom';
+/** Ảnh SOS bầu mới ([codex] 01/12); fallback là ảnh đã có sẵn. */
+const SOS_PREG_IMG = {
+  waterBreak: { image: `${SOS_IMG}/sos-preg-water-break.png`, fallbackImage: `${SOS_IMG}/preg-redflag-drill.png` },
+  bleedRest: { image: `${SOS_IMG}/sos-preg-bleed-rest.png`, fallbackImage: `${SOS_IMG}/preg-redflag-drill.png` },
+  preeclampsia: { image: `${SOS_IMG}/sos-preg-preeclampsia.png`, fallbackImage: `${SOS_IMG}/preg-redflag-drill.png` },
+  leftSide: { image: `${SOS_IMG}/sos-preg-left-side.png`, fallbackImage: `${SOS_IMG}/baloom-pregnant-mom.png` },
+  laborBag: { image: `${SOS_IMG}/sos-preg-labor-bag.png`, fallbackImage: `${SOS_IMG}/baloom-pregnant-mom.png` },
+};
+
+/**
+ * 5 cờ đỏ thai kỳ cho trang SOS bầu.
+ * stepCards: thẻ hành động có hình (đọc trong 3 giây), cấu trúc giống SOS Sau sinh.
+ * steps: bản chữ cũ, giữ để tương thích.
+ */
 export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
   {
     id: 'prf_water',
     title: 'Vỡ ối / Rỉ ối',
+    shortTitle: 'Vỡ ối',
     urgency: 'go_hospital',
     summary: 'Nước chảy ra từ âm đạo (ồ ạt hoặc rỉ rả không kiểm soát được), thường không mùi khai như nước tiểu.',
     steps: [
@@ -697,10 +713,36 @@ export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
       'Nếu ối vỡ ồ ạt, nằm xuống kê gối dưới mông và dùng băng vệ sinh sạch — chuẩn bị tới bệnh viện ngay.',
       'Nếu nước ối có màu xanh/nâu hoặc có dây rốn sa ra ngoài → GỌI 115 NGAY LẬP TỨC.',
     ],
-    doNotDo: ['Không thụt rửa, không ngâm bồn tắm, không tự nhét bông vào bên trong.'],
+    stepCards: [
+      {
+        step: 1,
+        title: 'Ghi giờ vỡ ối, đệm băng sạch',
+        detail: 'Ghi chính xác giờ bắt đầu vỡ ối và màu nước ối. Lót băng vệ sinh sạch, nằm nghiêng nghỉ ngơi chuẩn bị tới viện.',
+        ...SOS_PREG_IMG.leftSide,
+      },
+      {
+        step: 2,
+        title: 'Nghi sa dây rốn / ối vỡ ồ ạt: gọi 115, nâng hông cao hơn ngực',
+        detail:
+          'Nằm nghiêng trái, kê 2 gối dày nâng hông cao hẳn hơn ngực như hình (hoặc quỳ chống gối, áp thấp ngực xuống nệm) giữ nguyên chờ xe 115. Không chạm, không đẩy dây rốn vào.',
+        ...SOS_PREG_IMG.waterBreak,
+      },
+      {
+        step: 3,
+        title: 'Tới viện ngay (chờ xe 115 nếu nghi sa dây rốn)',
+        detail:
+          'Ối trong, KHÔNG thấy dây rốn sa: mang sổ khám, băng đã dùng, nằm ngả ghế ô tô nhờ người chở tới viện ngay (mẹ không tự lái xe). Nếu nghi sa dây rốn: giữ tư thế nâng cao hông chờ xe 115, không ngồi dậy đi xe.',
+        ...SOS_PREG_IMG.laborBag,
+      },
+    ],
+    doNotDo: [
+      'KHÔNG thụt rửa, không ngâm bồn tắm, không nhét bông hay băng vào trong âm đạo',
+      'KHÔNG chạm hay đẩy dây rốn vào nếu thấy dây rốn sa ra ngoài',
+      'KHÔNG chờ đau bụng mới đi viện, kể cả khi chỉ rỉ ối ít',
+    ],
     goNowWhen: [
       'Vỡ ối trước tuần 37: đi viện ngay dù chưa đau bụng',
-      'Thấy dây rốn sa ra: gọi 115, chống gối – ngực xuống giường cho mông cao hơn ngực, không đẩy dây rốn vào',
+      'Thấy dây rốn sa ra: gọi 115, nằm nghiêng trái kê gối cao dưới hông (hoặc quỳ chống gối, áp ngực xuống nệm), không đẩy dây rốn vào',
       'Nước ối xanh, nâu, có mùi hôi, lẫn máu đỏ, hoặc mẹ sốt',
     ],
     source: 'Bộ Y tế · BV Phụ sản TW',
@@ -708,13 +750,38 @@ export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
   {
     id: 'prf_bleed',
     title: 'Ra máu âm đạo đỏ tươi',
+    shortTitle: 'Ra máu tươi',
     urgency: 'call_115',
     summary: 'Ra máu đỏ tươi nhiều (hoặc kèm đau bụng dữ dội, choáng váng) ở bất kỳ tuần thai nào.',
     steps: [
       'Nằm yên nghiêng sang trái, gọi 115 hoặc người thân đưa tới cấp cứu sản khoa ngay.',
       'Giữ lại băng vệ sinh để bác sĩ ước lượng chính xác lượng máu.',
     ],
-    doNotDo: ['Không tự ý đặt thuốc hay uống thuốc cầm máu khi chưa khám.'],
+    stepCards: [
+      {
+        step: 1,
+        title: 'Gọi 115 hoặc đi cấp cứu sản ngay',
+        detail: 'Nằm yên, không đi lại nhiều. Nhờ người thân gọi và ở cạnh mẹ.',
+        ...SOS_PREG_IMG.bleedRest,
+      },
+      {
+        step: 2,
+        title: 'Nằm nghiêng trái, giữ ấm',
+        detail: 'Choáng, vã mồ hôi, lạnh tay chân: báo ngay cho tổng đài 115.',
+        ...SOS_PREG_IMG.leftSide,
+      },
+      {
+        step: 3,
+        title: 'Giữ lại băng vệ sinh đã dùng',
+        detail: 'Ghi giờ bắt đầu ra máu. Mang băng và sổ khám để bác sĩ ước lượng máu mất.',
+        ...SOS_PREG_IMG.bleedRest,
+      },
+    ],
+    doNotDo: [
+      'KHÔNG thụt rửa, không đặt thuốc hay nhét bông, băng vào trong âm đạo',
+      'KHÔNG tự uống thuốc cầm máu, thuốc giữ thai hay thuốc nam khi chưa khám',
+      'KHÔNG chờ xem máu có tự cầm không, kể cả khi đã hết đau',
+    ],
     goNowWhen: [
       'Ra máu ít, màu hồng hoặc nâu ở bất kỳ tuần nào: vẫn đi khám trong hôm nay',
       'Ướt đẫm 1 băng trong 1 giờ, choáng váng, ngất hoặc bụng cứng đau liên tục: gọi 115',
@@ -724,13 +791,38 @@ export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
   {
     id: 'prf_preeclampsia',
     title: 'Dấu hiệu Tiền sản giật',
+    shortTitle: 'Tiền sản giật',
     urgency: 'call_115',
     summary: 'Đau đầu dữ dội không giảm, hoa mắt/nhìn mờ, đau vùng trên rốn bên phải, phù mặt/tay đột ngột hoặc huyết áp ≥ 140/90.',
     steps: [
       'Đo lại huyết áp (nếu có máy ở nhà) và nằm nghỉ nghiêng trái.',
       'Đi cấp cứu sản khoa ngay lập tức — nếu có co giật hoặc khó thở gọi 115 ngay.',
     ],
-    doNotDo: ['Không tự uống thuốc giảm đau rồi chờ qua đêm.'],
+    stepCards: [
+      {
+        step: 1,
+        title: 'Ngồi nghỉ 5 phút, đo lại huyết áp',
+        detail: 'Từ 140/90, hoặc đau đầu, mờ mắt không giảm: đi cấp cứu sản ngay.',
+        ...SOS_PREG_IMG.preeclampsia,
+      },
+      {
+        step: 2,
+        title: 'Nằm nghiêng trái chờ người đưa đi',
+        detail: 'Luôn có người ở cạnh. Co giật, khó thở, lú lẫn hoặc từ 160/110: gọi 115.',
+        ...SOS_PREG_IMG.leftSide,
+      },
+      {
+        step: 3,
+        title: 'Mang theo sổ khám và số đo huyết áp',
+        detail: 'Ghi các lần đo và giờ bắt đầu triệu chứng để báo bác sĩ.',
+        ...SOS_PREG_IMG.preeclampsia,
+      },
+    ],
+    doNotDo: [
+      'KHÔNG tự uống thuốc giảm đau rồi chờ qua đêm',
+      'KHÔNG chờ tới sáng hoặc chờ hết phù mới đi khám',
+      'KHÔNG nhét thìa, khăn vào miệng nếu mẹ co giật: đặt nằm nghiêng trái, gọi 115',
+    ],
     goNowWhen: [
       'Huyết áp từ 160/110, co giật, khó thở hoặc lú lẫn: gọi 115',
       'Dấu hiệu tương tự trong 6 tuần sau sinh cũng phải đi cấp cứu ngay',
@@ -740,14 +832,36 @@ export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
   {
     id: 'prf_kick',
     title: 'Thai đạp ít hẳn / Ngừng đạp (Tuần 28+)',
+    shortTitle: 'Thai đạp ít',
     urgency: 'go_hospital',
-    summary: 'Từ tuần 28, mỗi ngày mẹ chỉ cần chọn 1 lúc nằm yên (thường sau bữa tối) đếm đủ 10 cử động trong dưới 2 tiếng.',
+    summary:
+      'Thai ngừng đạp hoặc máy yếu, ít hẳn so với mọi ngày: đi viện ngay. Bộ đếm 10 cử động bên dưới chỉ để theo dõi hằng ngày khi bé vẫn máy bình thường.',
     steps: [
-      'Chọn lúc bé hay máy, nằm nghiêng sang bên trái, tập trung đếm.',
-      'Bấm "Bắt đầu" bên dưới, đếm nhẩm đủ 10 cú đạp/trườn rồi bấm "Đủ 10 rồi" (chỉ 2 chạm!).',
-      'Nếu quá 2 giờ vẫn chưa đủ 10 cử động hoặc thấy bất thường → đi viện đo tim thai ngay.',
+      'Thấy thai ngừng đạp hoặc máy yếu, ít hẳn so với mọi ngày → đi bệnh viện sản / gọi cấp cứu ngay, không nằm chờ.',
+      'Khi bé vẫn máy bình thường: mỗi ngày chọn lúc bé hay máy, nằm nghiêng trái, đếm đủ 10 cử động.',
+      'Quá 2 giờ vẫn chưa đủ 10 cử động → đi viện đo tim thai ngay.',
     ],
-    doNotDo: ['Không chờ đến sáng hôm sau nếu bé im ắng bất thường.', 'Không dùng máy nghe tim thai tại nhà để tự trấn an.'],
+    stepCards: [
+      {
+        step: 1,
+        title: 'Thai ngừng đạp hoặc máy ít hẳn: đi viện ngay',
+        detail:
+          'Đi bệnh viện sản hoặc gọi cấp cứu ngay khi thấy thai ngừng đạp, máy yếu hoặc ít hẳn so với mọi ngày. Không tự nằm chờ 2 tiếng, không chờ tới sáng.',
+        ...SOS_PREG_IMG.laborBag,
+      },
+      {
+        step: 2,
+        title: 'Bé vẫn máy bình thường: đếm 10 cử động mỗi ngày',
+        detail:
+          'Nằm nghiêng trái lúc bé hay máy. Đạp, trườn, xoay đều tính; nấc cụt không tính. Quá 2 giờ chưa đủ 10 lần: đi đo tim thai ngay.',
+        ...SOS_PREG_IMG.leftSide,
+      },
+    ],
+    doNotDo: [
+      'KHÔNG chờ đến sáng hôm sau nếu bé im ắng bất thường',
+      'KHÔNG dùng máy nghe tim thai tại nhà để tự trấn an',
+      'KHÔNG ăn đồ ngọt, uống nước đá rồi ngồi chờ "đánh thức" bé',
+    ],
     goNowWhen: [
       'Không thấy bé cử động: đi viện ngay, không ngồi đếm thêm',
       'Bé máy yếu hoặc ít hẳn so với mọi ngày dù đã đủ 10 lần',
@@ -758,17 +872,37 @@ export const PREGNANCY_RED_FLAGS: PregnancyRedFlag[] = [
   {
     id: 'prf_labor',
     title: 'Sắp chuyển dạ (Đếm cơn gò 5-1-1)',
+    shortTitle: 'Chuyển dạ 5-1-1',
     urgency: 'go_hospital',
     summary: 'Phân biệt cơn gò giả và chuyển dạ thật (người đi cùng/chồng cầm máy bấm hộ mẹ khi bụng cứng từng cơn).',
     steps: [
       'Bấm "Bắt đầu gò" khi bụng mẹ bắt đầu cứng/đau, bấm "Hết gò" khi bụng mềm lại.',
       'Quy tắc 5-1-1: các cơn cách nhau ≤ 5 phút, mỗi cơn kéo dài ≥ 45–60 giây, liên tục khoảng 1 giờ → Xách giỏ đi viện sinh!',
     ],
-    doNotDo: ['Không tự lái xe máy/ô tô khi cơn gò đã đều và đau mạnh.'],
+    stepCards: [
+      {
+        step: 1,
+        title: 'Bấm giờ từng cơn gò',
+        detail: 'Bụng cứng: bấm "Bắt đầu gò". Bụng mềm lại: bấm "Hết gò". Người đi cùng bấm hộ.',
+        ...SOS_PREG_IMG.laborBag,
+      },
+      {
+        step: 2,
+        title: 'Đủ 5-1-1: xách giỏ đi sinh',
+        detail: 'Cơn cách nhau ≤ 5 phút, mỗi cơn ~1 phút, đều suốt 1 giờ. Nhờ người chở đi viện.',
+        ...SOS_PREG_IMG.laborBag,
+      },
+    ],
+    doNotDo: [
+      'KHÔNG tự lái xe máy/ô tô khi cơn gò đã đều và đau mạnh',
+      'KHÔNG rặn ở nhà: buồn rặn dữ dội hoặc thấy đầu bé thì gọi 115',
+      'KHÔNG tự uống thuốc giảm đau, thuốc nam hay thuốc giục sinh',
+    ],
     goNowWhen: [
       'Cơn gò đều TRƯỚC tuần 37: đi viện ngay, không chờ đủ 5-1-1',
       'Vỡ ối, ra máu hoặc bé máy ít: đi ngay dù cơn gò chưa đều',
       'Sinh con lần 2 trở lên, từng mổ lấy thai hoặc nhà xa viện: đi sớm hơn mốc 5-1-1',
+      'Buồn rặn dữ dội hoặc thấy đầu bé: gọi 115, nằm nghiêng trái chờ',
     ],
     hasContractionTimer: true,
     source: 'ACOG · BV Phụ sản TW',

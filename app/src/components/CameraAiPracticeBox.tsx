@@ -3,29 +3,56 @@ import type { GenderTheme, PoseSequence3D } from '../types';
 import { getThemeTokens } from './BaloomIcons';
 
 interface CameraAiPracticeBoxProps {
-  sequence: PoseSequence3D;
-  stepIndex: number;
+  /** Chuỗi 3D của bài. Bài không có 3D (vd Hóc 1–3 tuổi, Bỏng & Ngã) thì bỏ trống và dùng fallback* */
+  sequence?: PoseSequence3D | null;
+  stepIndex?: number;
   gender: GenderTheme;
+  /** Tên bài hiện trên khung ngắm khi không có chuỗi 3D */
+  fallbackTitle?: string;
+  /** Câu nhắc ngắn khi không có chuỗi 3D */
+  fallbackMantra?: string;
+  /** Nhãn vùng đặt tay ở giữa khung ngắm khi không có chuỗi 3D */
+  fallbackHotspot?: string;
+}
+
+/** Bỏ tiền tố kiểu SOS ("B1: ", "Bước 2: "): ở Học tập gọi là nhịp chuyển động. */
+function stripStepPrefix(label: string): string {
+  return label.replace(/^\s*(?:B|Bước\s*)\d+\s*[:.\-–]\s*/i, '');
 }
 
 export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
-  sequence,
-  stepIndex,
+  sequence = null,
+  stepIndex = 0,
   gender,
+  fallbackTitle,
+  fallbackMantra,
+  fallbackHotspot,
 }) => {
   const t = getThemeTokens(gender);
-  const currentStep = sequence.steps[stepIndex] ?? sequence.steps[0];
+  const steps = sequence?.steps ?? [];
+  const currentStep = steps.length > 0 ? steps[stepIndex] ?? steps[0] : null;
+  const lessonLabel = sequence?.shortLabel ?? fallbackTitle ?? 'bài đang mở';
+  const focusTitle = currentStep
+    ? `${stripStepPrefix(currentStep.shortTitle)} — ${currentStep.title}`
+    : fallbackTitle ?? 'Thao tác của bài này';
+  const focusMantra = currentStep?.mantra ?? fallbackMantra ?? '';
+  const focusHotspot = currentStep?.hotspotLabel ?? fallbackHotspot ?? 'Đặt tay & búp bê vào giữa khung';
+  const focusShort = currentStep ? stripStepPrefix(currentStep.shortTitle) : fallbackTitle ?? lessonLabel;
 
   const [isOpen, setIsOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [camStatus, setCamStatus] = useState<'idle' | 'starting' | 'active' | 'error'>('idle');
   const [camError, setCamError] = useState<string | null>(null);
-  const [isChecking, setIsChecking] = useState(false);
+  /** Khung căn tư thế (lưới nét đứt + nhắc nhịp) đang bật. Bản thử: chưa chấm điểm tự động */
+  const [guideOn, setGuideOn] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
+  /** Mỗi lần mở/tắt camera tăng 1; luồng trả về từ yêu cầu cũ (đã tắt/đã rời bài) bị dừng ngay */
+  const camRequestRef = useRef(0);
 
-  const stopCamera = () => {
+  const releaseStream = () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -33,19 +60,22 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+  };
+
+  const stopCamera = () => {
+    camRequestRef.current += 1;
+    releaseStream();
     setCamStatus('idle');
-    setIsChecking(false);
+    setIsOpen(false);
+    setGuideOn(false);
   };
 
   const startCamera = async (mode: 'user' | 'environment' = facingMode) => {
+    const requestId = ++camRequestRef.current;
     setCamError(null);
     setCamStatus('starting');
     setIsOpen(true);
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
+    releaseStream();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCamStatus('error');
@@ -62,19 +92,27 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
         },
         audio: false,
       });
+      // Người dùng đã bấm Tắt cam, đổi cam hoặc rời bài trong lúc chờ quyền: tắt đèn camera ngay
+      if (!mountedRef.current || requestId !== camRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
       }
+      if (!mountedRef.current || requestId !== camRequestRef.current) return;
       setCamStatus('active');
     } catch {
+      if (!mountedRef.current || requestId !== camRequestRef.current) return;
       setCamStatus('error');
       setCamError('Chưa cấp quyền Camera hoặc thiết bị không có Camera. Bạn hãy bấm "Cho phép" khi trình duyệt hỏi quyền Camera nhé.');
     }
   };
 
   const handleToggleCameraFacing = () => {
+    if (camStatus === 'starting') return;
     const nextMode = facingMode === 'user' ? 'environment' : 'user';
     setFacingMode(nextMode);
     if (camStatus === 'active') {
@@ -90,7 +128,11 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
   }, [camStatus, isOpen]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      // Rời bài / đổi tab: hủy mọi yêu cầu đang chờ và tắt luồng đang chạy
+      mountedRef.current = false;
+      camRequestRef.current += 1;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -114,7 +156,11 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
             Chấm thực hành trực tiếp qua Camera AI
           </h3>
           <p className="text-[11px] text-[#6E6372] leading-snug">
-            Dùng gối nhỏ hoặc búp bê đóng vai bé, bật Camera để AI theo dõi góc đỡ tay và nhịp thao tác của bạn ngay trên điện thoại.
+            Dùng gối nhỏ hoặc búp bê đóng vai bé, bật Camera và khung căn tư thế để tự soi góc đỡ tay, nhịp thao tác
+            ngay trên điện thoại.
+          </p>
+          <p className="text-[10.5px] text-[#857A88] leading-snug">
+            Bản thử nghiệm: hiện khung căn và câu nhắc theo nhịp; chấm điểm tự động đang được hoàn thiện.
           </p>
         </div>
       </div>
@@ -123,7 +169,7 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
         <button
           type="button"
           onClick={() => void startCamera(facingMode)}
-          className="font-mali w-full py-2.5 px-4 rounded-2xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
+          className="font-mali w-full min-h-11 py-2.5 px-4 rounded-2xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
           style={{ background: t.ctaGradient }}
         >
           <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -133,7 +179,7 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
               d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
             />
           </svg>
-          <span>Bật Camera chấm thực hành bài này</span>
+          <span>Bật Camera tập bài này</span>
         </button>
       ) : (
         <div className="space-y-2.5 panel-fade-in">
@@ -153,32 +199,36 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
                 <span className="font-mali text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-black/65 text-white backdrop-blur-xs flex items-center gap-1.5">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isChecking ? 'bg-[#3FE09C] animate-ping' : camStatus === 'active' ? 'bg-[#3FE09C]' : 'bg-[#F5B041]'
+                      camStatus === 'active' ? 'bg-[#3FE09C]' : 'bg-[#F5B041] animate-pulse'
                     }`}
                   />
                   {camStatus === 'starting'
                     ? 'Đang mở Camera...'
-                    : isChecking
-                    ? 'AI đang nhận diện khớp bàn tay & góc bế...'
-                    : 'Camera sẵn sàng · Đặt tay & búp bê vào khung'}
+                    : guideOn
+                    ? 'Khung căn tư thế đang bật'
+                    : 'Camera sẵn sàng · Đặt tay & búp bê vào giữa'}
                 </span>
-                <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/85 text-[#352F36]">
-                  Bước {stepIndex + 1}/{sequence.steps.length}
-                </span>
+                {currentStep && steps.length > 1 && (
+                  <span className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/85 text-[#352F36] flex-shrink-0">
+                    Nhịp {Math.min(stepIndex, steps.length - 1) + 1}/{steps.length}
+                  </span>
+                )}
               </div>
 
-              {/* Khung lưới căn chỉnh ở giữa */}
-              <div className="mx-auto my-auto w-[78%] h-[62%] rounded-2xl border-2 border-dashed border-white/75 flex flex-col items-center justify-end p-2">
+              {/* Khung lưới căn chỉnh ở giữa: chỉ hiện khi bật khung căn tư thế */}
+              <div
+                className={`mx-auto my-auto w-[78%] h-[62%] rounded-2xl border-2 border-dashed flex flex-col items-center justify-end p-2 transition-[opacity,border-color] duration-300 ${
+                  guideOn ? 'border-[#9ED8F6] opacity-100' : 'border-white/40 opacity-60'
+                }`}
+              >
                 <span className="font-mali text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-black/55 text-white text-center">
-                  {currentStep.hotspotLabel}
+                  {focusHotspot}
                 </span>
               </div>
 
               <div className="rounded-xl px-2.5 py-1.5 bg-black/65 text-white text-[11px] backdrop-blur-xs">
-                <div className="font-mali font-bold text-[#9ED8F6]">
-                  Đang tập: {currentStep.shortTitle} — {currentStep.title}
-                </div>
-                <div className="text-[10.5px] text-white/90 truncate">{currentStep.mantra}</div>
+                <div className="font-mali font-bold text-[#9ED8F6]">Đang tập: {focusTitle}</div>
+                {focusMantra && <div className="text-[10.5px] text-white/90 line-clamp-2">{focusMantra}</div>}
               </div>
             </div>
           </div>
@@ -194,17 +244,19 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
             <button
               type="button"
               disabled={camStatus !== 'active'}
-              onClick={() => setIsChecking((v) => !v)}
-              className="font-mali flex-1 py-2.5 px-3 rounded-2xl text-xs font-bold text-white shadow-xs transition-all active:scale-98 disabled:opacity-50"
-              style={{ background: isChecking ? '#2E8B67' : '#D9385A' }}
+              aria-pressed={guideOn}
+              onClick={() => setGuideOn((v) => !v)}
+              className="font-mali flex-1 min-h-11 py-2.5 px-3 rounded-2xl text-xs font-bold text-white shadow-xs transition-all active:scale-98 disabled:opacity-50"
+              style={{ background: guideOn ? '#247A59' : '#D9385A' }}
             >
-              {isChecking ? '⏸ Đang theo dõi tư thế tay (Bấm để dừng)' : '▶ Bắt đầu chấm điểm động tác'}
+              {guideOn ? '✓ Đang bật khung căn tư thế (bấm để tắt)' : '▶ Bật khung căn tư thế'}
             </button>
 
             <button
               type="button"
+              disabled={camStatus === 'starting'}
               onClick={handleToggleCameraFacing}
-              className="font-mali py-2.5 px-3 rounded-2xl text-xs font-bold bg-[#F2F9FD] text-[#357CA3] border border-[#CBE4F5] active:scale-95"
+              className="font-mali min-h-11 py-2.5 px-3 rounded-2xl text-xs font-bold bg-[#F2F9FD] text-[#357CA3] border border-[#CBE4F5] active:scale-95 transition-transform disabled:opacity-50"
             >
               Đổi cam ↻
             </button>
@@ -212,19 +264,18 @@ export const CameraAiPracticeBox: React.FC<CameraAiPracticeBoxProps> = ({
             <button
               type="button"
               onClick={stopCamera}
-              className="font-mali py-2.5 px-3 rounded-2xl text-xs font-bold bg-[#F4EDF2] text-[#5E5361] border border-[#E4D6E0] active:scale-95"
+              className="font-mali min-h-11 py-2.5 px-3 rounded-2xl text-xs font-bold bg-[#F4EDF2] text-[#5E5361] border border-[#E4D6E0] active:scale-95 transition-transform"
             >
               Tắt cam
             </button>
           </div>
 
-          {isChecking && (
+          {guideOn && (
             <div className="rounded-xl p-2.5 bg-[#EDF9F4] border border-[#A5DFC9] text-[11px] text-[#216E50] space-y-1 panel-fade-in">
-              <div className="font-mali font-bold">
-                Khung AI Tracking đang hoạt động cho: {currentStep.shortTitle}
-              </div>
+              <div className="font-mali font-bold">Khung căn tư thế cho: {focusShort}</div>
               <p className="leading-snug">
-                Giữ 2 bàn tay và búp bê/gối trong khung nét đứt. Mô hình AI sẽ đối chiếu góc nghiêng thân bé và vị trí đặt tay theo chuẩn bài <strong>{sequence.shortLabel}</strong>.
+                Giữ 2 bàn tay và búp bê/gối trong khung nét đứt, tự so góc nghiêng thân bé và chỗ đặt tay với mô hình 3D,
+                ảnh “Làm đúng” của bài <strong>{lessonLabel}</strong>.
               </p>
             </div>
           )}

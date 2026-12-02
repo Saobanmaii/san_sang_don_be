@@ -20,6 +20,11 @@ interface Baby3DViewerProps {
   isActive?: boolean;
 }
 
+/** Bỏ tiền tố kiểu SOS ("B1: ", "Bước 2: ") để 3D gọi là nhịp chuyển động, không trùng thẻ bước của SOS. */
+function stripStepPrefix(label: string): string {
+  return label.replace(/^\s*(?:B|Bước\s*)\d+\s*[:.\-–]\s*/i, '');
+}
+
 const UP_Y = new THREE.Vector3(0, 1, 0);
 const UPPER_LEN = 0.34;
 const FORE_LEN = 0.32;
@@ -1912,14 +1917,22 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="font-mali text-xs font-bold px-3 py-1 rounded-full shadow-xs"
-              style={{ background: 'rgba(252,250,242,0.95)', color: '#C95A8A', border: '1.2px solid #F4C8DA' }}
+              style={
+                nightMode
+                  ? { background: 'rgba(37,46,69,0.94)', color: '#F5B3D1', border: '1.2px solid #74405E' }
+                  : { background: 'rgba(252,250,242,0.95)', color: '#C95A8A', border: '1.2px solid #F4C8DA' }
+              }
             >
-              Bước {currentStep.stepNumber}/{sequence.steps.length}: {currentStep.hotspotLabel}
+              Nhịp {currentStep.stepNumber}/{sequence.steps.length}: {currentStep.hotspotLabel}
             </span>
             {currentStep.tiltDeg > 0 && (
               <span
                 className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs"
-                style={{ background: 'rgba(232,245,252,0.95)', color: '#3E7FA3', border: '1.2px solid #B7DDF0' }}
+                style={
+                  nightMode
+                    ? { background: 'rgba(27,46,70,0.94)', color: '#9CD2F2', border: '1.2px solid #30597A' }
+                    : { background: 'rgba(232,245,252,0.95)', color: '#3E7FA3', border: '1.2px solid #B7DDF0' }
+                }
               >
                 Đầu thấp hơn ngực
               </span>
@@ -1927,7 +1940,7 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
           </div>
           {playMode === 'loop_step' && (
             <span className="font-mali text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#EB8DB5] text-white shadow-xs flex-shrink-0">
-              Đang lặp riêng B{currentStep.stepNumber}
+              Đang lặp nhịp này
             </span>
           )}
         </div>
@@ -1956,9 +1969,9 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
             onClick={() => setAutoRotate((v) => !v)}
             className="font-mali text-[11px] px-2.5 py-1 rounded-full font-bold shadow-xs transition-all"
             style={{
-              background: autoRotate ? '#EB8DB5' : 'rgba(255,255,255,0.92)',
-              color: autoRotate ? '#FFFFFF' : '#7B6F7D',
-              border: '1.2px solid #F2C8DA',
+              background: autoRotate ? '#B84C7B' : nightMode ? 'rgba(37,46,69,0.92)' : 'rgba(255,255,255,0.92)',
+              color: autoRotate ? '#FFFFFF' : nightMode ? '#CBD5E1' : '#6B5F6E',
+              border: `1.2px solid ${nightMode ? '#3A4560' : '#F2C8DA'}`,
             }}
           >
             {autoRotate ? 'Đang xoay 360°' : 'Xoay 360°'}
@@ -2007,24 +2020,40 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
                 onPlayingChange(true);
               }}
               className="font-mali px-3 py-2 rounded-full text-xs font-bold transition-all active:scale-95"
-              style={{
-                background: playMode === 'loop_step' ? '#FFE4EF' : '#F4F8FC',
-                color: playMode === 'loop_step' ? '#C95A8A' : '#4E7D9A',
-                border: playMode === 'loop_step' ? '1.5px solid #EB8DB5' : '1.2px solid #D3E6F4',
-              }}
+              style={
+                nightMode
+                  ? {
+                      background: playMode === 'loop_step' ? '#3A2236' : '#252E45',
+                      color: playMode === 'loop_step' ? '#F5B3D1' : '#9CD2F2',
+                      border: playMode === 'loop_step' ? '1.5px solid #EB8DB5' : '1.2px solid #30597A',
+                    }
+                  : {
+                      background: playMode === 'loop_step' ? '#FFE4EF' : '#F4F8FC',
+                      color: playMode === 'loop_step' ? '#B84C7B' : '#3F6F8C',
+                      border: playMode === 'loop_step' ? '1.5px solid #EB8DB5' : '1.2px solid #D3E6F4',
+                    }
+              }
             >
-              {playMode === 'loop_step' ? `Đang lặp B${currentStep.stepNumber}` : `Lặp B${currentStep.stepNumber}`}
+              {playMode === 'loop_step' ? 'Đang lặp nhịp này' : 'Lặp nhịp này'}
             </button>
 
             <button
               type="button"
               onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
               className="font-mali px-2.5 py-2 rounded-full text-xs font-bold transition-all active:scale-95"
-              style={{
-                background: speed === 0.5 ? '#E6F4FC' : '#FFFFFF',
-                color: speed === 0.5 ? '#2E779E' : '#736877',
-                border: '1.2px solid #CDE4F2',
-              }}
+              style={
+                nightMode
+                  ? {
+                      background: speed === 0.5 ? '#1B2E46' : '#252E45',
+                      color: speed === 0.5 ? '#9CD2F2' : '#CBD5E1',
+                      border: '1.2px solid #30597A',
+                    }
+                  : {
+                      background: speed === 0.5 ? '#E6F4FC' : '#FFFFFF',
+                      color: speed === 0.5 ? '#2E779E' : '#6B5F6E',
+                      border: '1.2px solid #CDE4F2',
+                    }
+              }
               title="Chỉnh tốc độ chạy động tác"
             >
               {speed === 0.5 ? '0.5x Chậm' : '1x'}
@@ -2035,11 +2064,19 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
                 type="button"
                 onClick={() => setSoundOn((v) => !v)}
                 className="font-mali px-2.5 py-2 rounded-full text-xs font-bold transition-all active:scale-95"
-                style={{
-                  background: soundOn ? '#FFF0F6' : '#FFFFFF',
-                  color: soundOn ? '#C95A8A' : '#7B6F7E',
-                  border: '1.2px solid #F2D2E1',
-                }}
+                style={
+                  nightMode
+                    ? {
+                        background: soundOn ? '#3A2236' : '#252E45',
+                        color: soundOn ? '#F5B3D1' : '#CBD5E1',
+                        border: '1.2px solid #74405E',
+                      }
+                    : {
+                        background: soundOn ? '#FFF0F6' : '#FFFFFF',
+                        color: soundOn ? '#B84C7B' : '#6B5F6E',
+                        border: '1.2px solid #F2D2E1',
+                      }
+                }
               >
                 {soundOn ? 'Có nhịp' : 'Im lặng'}
               </button>
@@ -2048,9 +2085,9 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] baloom-subtext text-[#807584]">
-              <span>Chạm bước nào bị mắc để chạy lặp riêng:</span>
-              <span className="font-mali font-bold text-[#C95A8A]">
-                {playMode === 'sequence' ? 'Đang chạy liên hoàn' : `Khóa lặp Bước ${currentStep.stepNumber}`}
+              <span className="min-w-0">Chọn nhịp chuyển động để quan sát kỹ góc đặt tay:</span>
+              <span className="font-mali font-bold text-[#C95A8A] flex-shrink-0">
+                {playMode === 'sequence' ? 'Đang chạy liên hoàn' : 'Đang lặp nhịp này'}
               </span>
             </div>
 
@@ -2071,8 +2108,18 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
                     onClick={() => onSelectStep(idx, true)}
                     className="relative rounded-2xl px-1.5 pt-2 pb-2.5 text-center transition-all active:scale-95 overflow-hidden border"
                     style={{
-                      background: active ? '#FFF3F8' : stuck ? '#FFF8FB' : '#F8FBFD',
-                      borderColor: active ? '#EB8DB5' : stuck ? '#F4A6C5' : '#E3EEF5',
+                      background: nightMode
+                        ? active
+                          ? '#3A2236'
+                          : stuck
+                            ? '#2E2033'
+                            : '#252E45'
+                        : active
+                          ? '#FFF3F8'
+                          : stuck
+                            ? '#FFF8FB'
+                            : '#F8FBFD',
+                      borderColor: active ? '#EB8DB5' : stuck ? '#F4A6C5' : nightMode ? '#34405E' : '#E3EEF5',
                     }}
                   >
                     {stuck && (
@@ -2082,9 +2129,11 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
                     )}
                     <div
                       className="font-mali text-[11px] font-bold leading-tight"
-                      style={{ color: active ? '#C95A8A' : '#4E6B80' }}
+                      style={{
+                        color: nightMode ? (active ? '#F5B3D1' : '#BCCDE2') : active ? '#B84C7B' : '#4E6B80',
+                      }}
                     >
-                      {st.shortTitle}
+                      {stripStepPrefix(st.shortTitle)}
                     </div>
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#EDE6EE]">
                       <div
@@ -2116,8 +2165,8 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
                         key={num}
                         className="font-mali w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-transform"
                         style={{
-                          background: lit ? '#EB8DB5' : '#EBF5FA',
-                          color: lit ? '#FFFFFF' : '#4C86A8',
+                          background: lit ? '#D9385A' : nightMode ? '#1B2E46' : '#EBF5FA',
+                          color: lit ? '#FFFFFF' : nightMode ? '#9CD2F2' : '#3F6F8C',
                           transform: lit ? 'scale(1.2)' : 'scale(1)',
                         }}
                       >
@@ -2135,7 +2184,7 @@ export const Baby3DViewer: React.FC<Baby3DViewerProps> = ({
 
           <details className="text-xs baloom-subtext text-[#675D6A]">
             <summary className="font-mali font-bold text-[#4B8BB0] cursor-pointer select-none">
-              Xem thêm lưu ý &amp; nguồn y khoa bước {currentStep.stepNumber}
+              Xem thêm lưu ý &amp; nguồn y khoa của nhịp này
             </summary>
             <p className="mt-1.5 leading-relaxed">{currentStep.tip}</p>
             <p className="mt-1 text-[11px] text-[#8E8190]">Nguồn: {sequence.source}</p>

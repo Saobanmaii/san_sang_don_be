@@ -4,23 +4,24 @@ import { getThemeTokens } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
 import { TimelineCard } from '../components/TimelineCard';
 import { getBabyKey, localDateKey } from '../data/activityTracker';
-import {
-  getBabyWeekBrief,
-  partitionPrenatalCheckups,
-  SHOP_ESSENTIALS,
-} from '../data/pregnancyData';
-import { getDrillCardsForStage } from '../data/smartLookupEngine';
-import { PRENATAL_3D_MODULES } from '../data/sequences3d';
+import { PRACTICE_LESSONS, THEORY_LESSONS } from '../data/learningCurriculum';
+import { getBabyWeekBrief, partitionPrenatalCheckups } from '../data/pregnancyData';
+import { NIGHT_TONES, pickNight } from '../utils/nightTone';
 
 interface PregnancyHomePageProps {
   profile: LocalProfile;
+  nightMode?: boolean;
+  completedPracticeCount: number;
+  completedTheoryCount: number;
+  checkedShopCount: number;
+  shopItemCount: number;
   onUpdateProfile: (patch: Partial<LocalProfile>) => void;
   onOpenBirthModal: () => void;
   onOpenProfileModal: () => void;
   onQuickSwitchDemo: () => void;
   onNavigatePregnancy: (
     tab: PregnancyTab,
-    options?: { studySubTab?: '3d' | 'drills'; redFlagId?: string }
+    options?: { studySubTab?: 'practice' | 'theory'; redFlagId?: string }
   ) => void;
 }
 
@@ -51,6 +52,11 @@ function computeDueCountdown(dueDateIso: string): { daysLeft: number; computedWe
 
 export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
   profile,
+  nightMode = false,
+  completedPracticeCount,
+  completedTheoryCount,
+  checkedShopCount,
+  shopItemCount,
   onUpdateProfile,
   onOpenBirthModal,
   onOpenProfileModal,
@@ -58,6 +64,7 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
   onNavigatePregnancy,
 }) => {
   const t = getThemeTokens(profile.babyGender);
+  const night = nightMode;
   const [showPastCheckups, setShowPastCheckups] = useState(false);
   const [editingDueDate, setEditingDueDate] = useState(false);
 
@@ -70,12 +77,6 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
   const checkupGroups = useMemo(() => partitionPrenatalCheckups(week), [week]);
   const checkedCheckupIds = profile.checkedCheckupIds ?? [];
 
-  const done3dCount = (profile.completedPrenatal3dIds ?? []).length;
-  const total3dCount = PRENATAL_3D_MODULES.length;
-  const pregDrills = useMemo(() => getDrillCardsForStage('PREGNANCY'), []);
-  const doneDrillsCount = pregDrills.filter((d) => (profile.completedDrillIds ?? []).includes(d.id)).length;
-  const doneShopCount = (profile.checkedShopItemIds ?? []).length;
-  const totalShopCount = SHOP_ESSENTIALS.length;
   const nearDue = week >= 37;
 
   const babyKey = useMemo(() => getBabyKey(profile.babyName, effectiveDueDate), [profile.babyName, effectiveDueDate]);
@@ -88,7 +89,7 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
   };
 
   return (
-    <div className="px-4 pt-2 pb-8 space-y-4">
+    <div className="nm-scope px-4 pt-2 pb-8 space-y-4">
       {/* Thanh Hồ sơ & Đổi hành trình Demo + Đổi tông màu */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -96,7 +97,11 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
             type="button"
             onClick={onOpenProfileModal}
             className="font-mali text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-transform active:scale-95"
-            style={{ background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` }}
+            style={pickNight(
+              night,
+              { background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` },
+              { background: NIGHT_TONES.pink.bg, color: NIGHT_TONES.pink.fg, border: `1.5px solid ${NIGHT_TONES.pink.border}` },
+            )}
           >
             Hồ sơ mẹ bầu
           </button>
@@ -192,12 +197,9 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
               type="button"
               onClick={onOpenBirthModal}
               className={`font-mali py-2.5 px-3 rounded-full text-xs font-bold shadow-xs transition-transform active:scale-95 ${
-                nearDue ? 'text-white' : 'text-[#C95A8A]'
+                nearDue ? 'text-white' : 'bg-[#FFF2F7] text-[#C95A8A] border-[1.5px] border-[#F4C4D8]'
               }`}
-              style={{
-                background: nearDue ? t.ctaGradient : '#FFF2F7',
-                border: nearDue ? 'none' : '1.5px solid #F4C4D8',
-              }}
+              style={nearDue ? { background: t.ctaGradient } : undefined}
             >
               Bé đã chào đời rồi! →
             </button>
@@ -222,8 +224,8 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
         lastFeedMinutesAgo={null}
         vitaminDTime={profile.vitaminDTime}
         vitaminDTakenToday={false}
-        onJumpToStudy3D={() => onNavigatePregnancy('p_study', { studySubTab: '3d' })}
-        onJumpToKickCounter={() => onNavigatePregnancy('p_sos', { redFlagId: 'preg_reduced_kick' })}
+        onJumpToStudy3D={() => onNavigatePregnancy('p_study', { studySubTab: 'practice' })}
+        onJumpToKickCounter={() => onNavigatePregnancy('p_sos', { redFlagId: 'prf_kick' })}
       />
 
       {/* 3. LỊCH KHÁM THAI PHÂN 3 NHÓM RÕ RÀNG (KHÔNG BAO GIỜ HIỆN NHẦM MỐC 30–32 ĐÃ QUA!) */}
@@ -339,43 +341,31 @@ export const PregnancyHomePage: React.FC<PregnancyHomePageProps> = ({
         )}
       </div>
 
-      {/* 4. TIẾN ĐỘ SẴN SÀNG ĐÓN BÉ (3D + LUYỆN TÌNH HUỐNG + SẮM ĐỒ) */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => onNavigatePregnancy('p_study', { studySubTab: '3d' })}
-          className="baloom-card baloom-surface p-3 border border-[#EFE2EC] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="font-mali text-[11px] font-bold text-[#3E7FA3]">Lớp 3D</div>
-          <div className="font-mali text-base font-bold text-[#352F36]">
-            {done3dCount}/{total3dCount}
-          </div>
-          <div className="text-[10px] text-[#7D7180]">Tay 2 khúc &amp; VR</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigatePregnancy('p_study', { studySubTab: 'drills' })}
-          className="baloom-card baloom-surface p-3 border border-[#EFE2EC] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="font-mali text-[11px] font-bold text-[#C95A8A]">Luyện cờ đỏ</div>
-          <div className="font-mali text-base font-bold text-[#352F36]">
-            {doneDrillsCount}/{pregDrills.length}
-          </div>
-          <div className="text-[10px] text-[#7D7180]">Học trước có Quiz</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigatePregnancy('p_shop')}
-          className="baloom-card baloom-surface p-3 border border-[#EFE2EC] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="font-mali text-[11px] font-bold text-[#7E5587]">Sắm đồ</div>
-          <div className="font-mali text-base font-bold text-[#352F36]">
-            {doneShopCount}/{totalShopCount}
-          </div>
-          <div className="text-[10px] text-[#7D7180]">Theo ngân sách</div>
-        </button>
+      <div className="baloom-card baloom-surface p-3 border border-[#EFE2EC] space-y-2">
+        <h3 className="font-mali text-xs font-bold text-[#352F36]">Sẵn sàng đón bé</h3>
+        <div className="flex flex-wrap gap-1.5 font-mali text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => onNavigatePregnancy('p_study', { studySubTab: 'practice' })}
+            className="min-h-11 rounded-full border border-[#CBE4F4] bg-[#EBF6FC] px-2.5 text-[#357CA3] active:scale-95 transition-transform"
+          >
+            Thực hành {completedPracticeCount}/{PRACTICE_LESSONS.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigatePregnancy('p_study', { studySubTab: 'theory' })}
+            className="min-h-11 rounded-full border border-[#F3C8DC] bg-[#FFF0F6] px-2.5 text-[#9B4269] active:scale-95 transition-transform"
+          >
+            Lý thuyết {completedTheoryCount}/{THEORY_LESSONS.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigatePregnancy('p_shop')}
+            className="min-h-11 rounded-full border border-[#DFD0EC] bg-[#F6EFF8] px-2.5 text-[#7E5587] active:scale-95 transition-transform"
+          >
+            Sắm đồ {checkedShopCount}/{shopItemCount}
+          </button>
+        </div>
       </div>
     </div>
   );

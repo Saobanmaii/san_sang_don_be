@@ -3,38 +3,29 @@ import { api } from '../api/client';
 import type { GenderTheme } from '../types';
 import { getThemeTokens } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
-import {
-  FOOD_SAFETY_ITEMS,
-  PREGNANCY_MENUS,
-  type FoodCategory,
-} from '../data/pregnancyData';
+import { PREGNANCY_MENUS } from '../data/pregnancyData';
 import { smartSearchPregnancyFood, type FoodSearchResult } from '../data/smartLookupEngine';
+import { NIGHT, NIGHT_TONES } from '../utils/nightTone';
 
 interface PregnancyFoodPageProps {
   pregnancyWeek: number;
   gender: GenderTheme;
+  nightMode?: boolean;
   initialSubTab?: 'menu' | 'safety';
+  onOpenTheoryLesson?: (theoryId: string) => void;
 }
-
-const CATEGORY_LABELS: { id: 'all' | FoodCategory; label: string }[] = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'fruit', label: 'Trái cây' },
-  { id: 'protein', label: 'Hải sản & thịt' },
-  { id: 'drink', label: 'Đồ uống' },
-  { id: 'veggie', label: 'Rau & gia vị' },
-  { id: 'medicine', label: 'Thuốc' },
-];
 
 export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
   pregnancyWeek,
   gender,
+  nightMode = false,
   initialSubTab = 'safety',
+  onOpenTheoryLesson,
 }) => {
   const t = getThemeTokens(gender);
   const [subTab, setSubTab] = useState<'menu' | 'safety'>(initialSubTab);
   const [menuIdx, setMenuIdx] = useState(0);
 
-  const [category, setCategory] = useState<'all' | FoodCategory>('all');
   const [query, setQuery] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [localConsult, setLocalConsult] = useState<FoodSearchResult | null>(null);
@@ -58,15 +49,6 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
     [trimester]
   );
   const currentMenu = trimesterMenus[menuIdx % Math.max(1, trimesterMenus.length)] ?? PREGNANCY_MENUS[0];
-
-  const filteredStatic = useMemo(() => {
-    return FOOD_SAFETY_ITEMS.filter((it) => {
-      if (category !== 'all' && it.category !== category) return false;
-      if (!query.trim()) return true;
-      const q = query.trim().toLowerCase();
-      return it.name.toLowerCase().includes(q) || it.reason.toLowerCase().includes(q);
-    });
-  }, [category, query]);
 
   const handleAskFoodAi = async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -104,23 +86,37 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
     }
     return aiConsult;
   }, [aiConsult, localConsult]);
+  // Nền + viền theo mức (ban đêm dùng tông đêm cùng ý nghĩa; chấm/nhãn đậm giữ nguyên)
   const levelBadge = (lv: 'safe' | 'caution' | 'avoid') => {
-    if (lv === 'safe') return { label: 'Ăn tốt', bg: '#EDF9F4', border: '#9ADBC0', color: '#217856', dot: '#2EA378' };
-    if (lv === 'caution') return { label: 'Ăn vừa phải · Lưu ý cách chế biến', bg: '#FFF9EA', border: '#F2D28B', color: '#96630E', dot: '#E09F24' };
-    return { label: 'Nên kiêng / Tránh trong thai kỳ', bg: '#FFF0F3', border: '#F0A3B7', color: '#C62849', dot: '#D9385A' };
+    if (lv === 'safe') {
+      return nightMode
+        ? { label: 'Ăn tốt', bg: NIGHT_TONES.green.bg, border: NIGHT_TONES.green.border, dot: '#247A59' }
+        : { label: 'Ăn tốt', bg: '#EDF9F4', border: '#9ADBC0', dot: '#247A59' };
+    }
+    if (lv === 'caution') {
+      const label = 'Ăn vừa phải · Lưu ý cách chế biến';
+      return nightMode
+        ? { label, bg: NIGHT_TONES.amber.bg, border: NIGHT_TONES.amber.border, dot: '#9A5B00' }
+        : { label, bg: '#FFF9EA', border: '#F2D28B', dot: '#9A5B00' };
+    }
+    const label = 'Nên kiêng / Tránh trong thai kỳ';
+    return nightMode
+      ? { label, bg: NIGHT_TONES.red.bg, border: NIGHT_TONES.red.border, dot: '#D9385A' }
+      : { label, bg: '#FFF0F3', border: '#F0A3B7', dot: '#D9385A' };
   };
+  const idleTabColor = nightMode ? NIGHT.body : '#736877';
 
   return (
-    <div className="px-4 pt-2 pb-8 space-y-4">
+    <div className="nm-scope px-4 pt-2 pb-12 space-y-4">
       {/* Thanh chuyển 2 chế độ */}
       <div className="grid grid-cols-2 gap-1.5 bg-white baloom-surface p-1.5 rounded-full border border-[#EFE2EA] shadow-xs">
         <button
           type="button"
           onClick={() => setSubTab('safety')}
-          className="font-mali py-2 px-3 rounded-full text-xs font-bold transition-all"
+          className="font-mali min-h-10 py-2 px-3 rounded-full text-xs font-bold transition-[background,color] duration-200"
           style={{
             background: subTab === 'safety' ? t.ctaGradient : 'transparent',
-            color: subTab === 'safety' ? '#FFFFFF' : '#736877',
+            color: subTab === 'safety' ? '#FFFFFF' : idleTabColor,
           }}
         >
           Tra cứu món ăn
@@ -128,10 +124,10 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('menu')}
-          className="font-mali py-2 px-3 rounded-full text-xs font-bold transition-all"
+          className="font-mali min-h-10 py-2 px-3 rounded-full text-xs font-bold transition-[background,color] duration-200"
           style={{
             background: subTab === 'menu' ? t.ctaGradient : 'transparent',
-            color: subTab === 'menu' ? '#FFFFFF' : '#736877',
+            color: subTab === 'menu' ? '#FFFFFF' : idleTabColor,
           }}
         >
           Thực đơn Tuần {pregnancyWeek}
@@ -147,10 +143,10 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 src="/images/app/baloom/food-preg-safety.png"
                 fallbackSrc="/images/app/baloom/baloom-pregnant-mom.png"
                 alt="Tra cứu đồ ăn mẹ bầu"
-                className="w-20 h-16 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E5ED] flex-shrink-0"
+                className="illus-frame w-20 h-16 rounded-2xl object-contain bg-[#FCFAF2] p-1 border border-[#F2E5ED] flex-shrink-0"
               />
-              <div>
-                <h2 className="font-mali text-sm font-bold" style={{ color: t.labelColor }}>
+              <div className="min-w-0">
+                <h2 className="font-mali text-sm font-bold" style={{ color: nightMode ? NIGHT.text : t.labelColor }}>
                   Kiểm tra món ăn &amp; đồ uống cho mẹ bầu
                 </h2>
                 <p className="text-[11px] baloom-subtext text-[#736877] leading-snug">
@@ -176,7 +172,7 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
               <button
                 type="submit"
                 disabled={aiLoading}
-                className="font-mali px-3.5 py-2 rounded-2xl text-xs font-bold text-white shadow-xs active:scale-95 flex-shrink-0"
+                className="font-mali min-h-10 px-3.5 py-2 rounded-2xl text-xs font-bold text-white shadow-xs active:scale-95 transition-transform flex-shrink-0"
                 style={{ background: t.ctaGradient }}
               >
                 {aiLoading ? 'Đang tra cứu...' : 'Tra cứu'}
@@ -187,6 +183,7 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
           {/* KẾT QUẢ TƯ VẤN TỪ AI / KHO TRA CỨU THÔNG MINH */}
           {activeConsult && (
             <div
+              data-night-tint
               className="baloom-card baloom-surface p-4 border-2 space-y-2 panel-fade-in"
               style={{
                 borderColor: levelBadge(activeConsult.level).border,
@@ -216,55 +213,6 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
               </div>
             </div>
           )}
-
-          {/* Bộ lọc nhanh danh sách 18 món phổ biến */}
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORY_LABELS.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategory(cat.id)}
-                className="font-mali text-[11.5px] font-bold px-3 py-1.5 rounded-full border active:scale-95"
-                style={{
-                  background: category === cat.id ? '#4B96BD' : '#FFFFFF',
-                  color: category === cat.id ? '#FFFFFF' : '#5D5260',
-                  borderColor: category === cat.id ? 'transparent' : '#ECE0E9',
-                }}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-2">
-            {filteredStatic.map((item) => {
-              const st = levelBadge(item.level);
-              return (
-                <div
-                  key={item.id}
-                  className="baloom-card baloom-surface p-3 border flex items-start justify-between gap-2.5"
-                  style={{ borderColor: st.border }}
-                >
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full inline-block flex-shrink-0"
-                        style={{ backgroundColor: st.dot }}
-                      />
-                      <span className="font-mali text-xs font-bold text-[#352F36]">{item.name}</span>
-                    </div>
-                    <p className="text-[11.5px] baloom-subtext text-[#5E5462] leading-snug">{item.reason}</p>
-                  </div>
-                  <span
-                    className="font-mali text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                    style={{ background: st.bg, color: st.color }}
-                  >
-                    {item.level === 'safe' ? 'Ăn tốt' : item.level === 'caution' ? 'Lưu ý' : 'Kiêng'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
         </div>
       )}
 
@@ -281,13 +229,13 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setMenuIdx((i) => i + 1)}
-                  className="font-mali text-xs font-bold px-3 py-1 rounded-full bg-[#EBF6FC] text-[#357CA3] border border-[#C6E2F3] active:scale-95"
+                  className="font-mali min-h-9 text-xs font-bold px-3 py-1 rounded-full bg-[#EBF6FC] text-[#357CA3] border border-[#C6E2F3] active:scale-95 transition-transform flex-shrink-0"
                 >
                   Đổi thực đơn khác ↻
                 </button>
               </div>
 
-              <div className="bg-[#FCFAF2] rounded-2xl p-2.5 flex justify-center border border-[#F0E4EC]">
+              <div className="illus-frame bg-[#FCFAF2] rounded-2xl p-2.5 flex justify-center border border-[#F0E4EC]">
                 <SmartIllustration
                   src="/images/app/baloom/food-preg-plate.png"
                   fallbackSrc="/images/app/baloom/baloom-pregnant-mom.png"
@@ -317,6 +265,16 @@ export const PregnancyFoodPage: React.FC<PregnancyFoodPageProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {onOpenTheoryLesson && (
+        <button
+          type="button"
+          onClick={() => onOpenTheoryLesson('th_nutrition_iron_calcium')}
+          className="baloom-card baloom-surface w-full min-h-11 px-3 py-2.5 border border-[#CBE4F4] text-left font-mali text-xs font-bold leading-snug text-[#357CA3] active:scale-95 transition-transform"
+        >
+          Xem bài Dinh dưỡng thai kỳ &amp; Sắt–Canxi →
+        </button>
       )}
     </div>
   );

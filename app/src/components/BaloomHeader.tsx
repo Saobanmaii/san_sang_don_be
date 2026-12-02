@@ -22,7 +22,8 @@ export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
   const t = getThemeTokens(gender);
   const waveColor = nightMode
     ? `color-mix(in srgb, ${t.blobMain} 20%, #192235)`
-    : `color-mix(in srgb, ${t.blobMain} 94%, #5C536A)`;
+    : `color-mix(in srgb, ${t.blobMain} 72%, ${t.blobSoft})`;
+  const inkColor = gender === 'BOY' ? '#194463' : '#642443';
 
   return (
     <header
@@ -51,10 +52,10 @@ export const BaloomHeader: React.FC<BaloomHeaderProps> = ({
         </div>
 
         <div
-          className="min-w-0 flex-1 text-right text-white [overflow-wrap:anywhere]"
-          style={{ textShadow: nightMode ? undefined : '0 1px 2px rgb(53 43 63 / 55%), 0 0 1px rgb(53 43 63 / 65%)' }}
+          className="min-w-0 flex-1 text-right [overflow-wrap:anywhere]"
+          style={{ color: nightMode ? '#FFF6EF' : inkColor }}
         >
-          <h1 className="font-mali text-[clamp(1.125rem,4.8vw,1.3125rem)] font-bold leading-tight text-balance">
+          <h1 className="font-mali text-[clamp(1.25rem,5.6vw,1.5rem)] font-bold leading-tight text-balance">
             {title}
           </h1>
           {subtitle ? (

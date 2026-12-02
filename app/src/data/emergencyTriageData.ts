@@ -132,8 +132,9 @@ export const EMERGENCY_SCENARIOS: EmergencyTriageScenario[] = [
       },
       {
         step: 5,
-        title: 'Nhìn miệng bé rồi lặp lại',
-        detail: 'Chỉ lấy dị vật khi nhìn thấy rõ. Chưa ra: quay lại Bước 1. Bé thở lại vẫn phải đi khám.',
+        title: 'Nhìn miệng bé, còn tỉnh thì lặp lại',
+        detail:
+          'Chỉ lấy dị vật khi nhìn thấy rõ. Bé còn tỉnh mà dị vật chưa ra: quay lại Bước 1. Bé lả đi, không phản ứng: dừng ngay, chuyển sang ép tim. Bé thở lại vẫn phải đi khám.',
         image: `${IMG}/step-choking-1-prone.png`,
         fallbackImage: '/images/icon_turn_prone.png',
         pose3dId: 'choking_back_blow',
@@ -145,6 +146,8 @@ export const EMERGENCY_SCENARIOS: EmergencyTriageScenario[] = [
       'Bé im lặng, tím môi hoặc mềm người',
       'Bé không phản ứng: ngừng vỗ, đặt lên mặt cứng, chuyển sang mục Bất tỉnh / Ngừng thở',
     ],
+    stopAndSwitchToCprWhen:
+      'Chỉ lặp vỗ lưng – ấn ngực khi bé CÒN TỈNH. Bé lả đi, mềm người, không phản ứng: dừng ngay, đặt nằm ngửa trên mặt phẳng cứng, ép tim và gọi 115.',
     doNotDo: [
       'KHÔNG cho uống nước hoặc bú thêm',
       'KHÔNG dốc ngược hai chân hay rung lắc bé',
@@ -233,8 +236,9 @@ export const EMERGENCY_SCENARIOS: EmergencyTriageScenario[] = [
       },
       {
         step: 4,
-        title: 'Lặp lại 5 vỗ – 5 ép',
-        detail: 'Đến khi dị vật ra hoặc 115 tới. Đã ép bụng thì vẫn phải đi khám dù bé thở lại.',
+        title: 'Còn tỉnh: lặp lại 5 vỗ – 5 ép',
+        detail:
+          'Lặp khi bé còn tỉnh, tới khi dị vật ra hoặc 115 tới. Bé lả đi, bất tỉnh: dừng ngay, chuyển sang ép tim. Đã ép bụng vẫn phải đi khám dù bé thở lại.',
         image: `${IMG}/emg-heimlich-toddler.png`,
         fallbackImage: '/images/icon_warning.png',
         pose3dId: '',
@@ -246,6 +250,8 @@ export const EMERGENCY_SCENARIOS: EmergencyTriageScenario[] = [
       'Bé im lặng, tím môi, ôm cổ',
       'Bé không phản ứng: đặt nằm trên mặt cứng, chuyển sang mục Bất tỉnh / Ngừng thở',
     ],
+    stopAndSwitchToCprWhen:
+      'Chỉ lặp vỗ lưng – ép bụng khi bé CÒN TỈNH. Bé lả đi, ngã quỵ, không phản ứng: dừng ngay, đặt nằm ngửa trên mặt phẳng cứng, ép tim và gọi 115.',
     doNotDo: [
       'KHÔNG ép bụng trẻ dưới 1 tuổi',
       'KHÔNG cho uống nước hay nuốt cơm để trôi',

@@ -48,16 +48,33 @@ body,
   display: none;
 }
 
-/* Chế độ Ban Đêm 2h Sáng dịu mắt */
+/* ============================================================================
+   CHẾ ĐỘ BAN ĐÊM 2H SÁNG DỊU MẮT
+   Tông: nền trang #141926 · thẻ #1E2538 · khối lồng #252E45 · chữ #EDF1FA / #CBD5E1.
+   - Phần chung (.night-mode ...) áp cho mọi trang.
+   - Phần .nm-scope: đổi màu các class hardcoded (text-[#...], bg-[#...], border-[#...])
+     cho các trang đã rà Night Mode (SOS, Học tập, Hỏi AI, Ăn uống, Camera, modal hồ sơ).
+     Màu inline style={{}} của các trang này đổi trong code qua utils/nightTone.ts.
+   ============================================================================ */
 .night-mode {
   background-color: #141926 !important;
   color: #edf1fa !important;
+  color-scheme: dark;
+}
+
+.night-mode .baloom-card {
+  background-color: #1e2538;
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* data-night-tint: thẻ tự đặt nền tông đêm bằng inline style (vd kết quả tra cứu theo mức) */
+.night-mode .baloom-surface:not([data-night-tint]) {
+  background-color: #1e2538 !important;
 }
 
 .night-mode .baloom-surface {
-  background-color: #1e2538 !important;
-  border-color: #2f3a56 !important;
-  color: #edf1fa !important;
+  border-color: #2f3a56;
+  color: #edf1fa;
 }
 
 .night-mode .baloom-subtext {
@@ -68,6 +85,211 @@ body,
   background-color: #262f47 !important;
   border-color: #3a4768 !important;
   color: #edf1fa !important;
+}
+
+.night-mode .baloom-input::placeholder {
+  color: #8592ad;
+}
+
+/* --- Chữ: mặc định mọi màu chữ hardcoded → sáng dịu --- */
+.night-mode .nm-scope [class*='text-[#'] {
+  color: #d5dcea !important;
+}
+
+/* Tiêu đề, chữ đậm nhất */
+.night-mode .nm-scope :is(
+    .text-\[\#352F36\], .text-\[\#3A313D\], .text-\[\#3B323E\], .text-\[\#423846\], .text-\[\#423945\],
+    .text-\[\#423A46\], .text-\[\#433B47\], .text-\[\#443B47\], .text-\[\#453B47\], .text-\[\#473E4B\]
+  ) {
+  color: #edf1fa !important;
+}
+
+/* Chữ phụ, chú thích */
+.night-mode .nm-scope :is(
+    .text-\[\#736877\], .text-\[\#736976\], .text-\[\#756A78\], .text-\[\#7A6E7D\], .text-\[\#7A6F7D\],
+    .text-\[\#7C7180\], .text-\[\#7D7180\], .text-\[\#7E7380\], .text-\[\#7F7584\], .text-\[\#807584\],
+    .text-\[\#857A88\], .text-\[\#887B8A\], .text-\[\#887D8B\], .text-\[\#8A7D8E\], .text-\[\#8A7F8D\],
+    .text-\[\#8E8190\]
+  ) {
+  color: #a9b4cc !important;
+}
+
+/* Đỏ cảnh báo */
+.night-mode .nm-scope :is(
+    .text-\[\#C62849\], .text-\[\#C63357\], .text-\[\#C63D62\], .text-\[\#C93B5B\], .text-\[\#D9385A\],
+    .text-\[\#B8375A\], .text-\[\#B8395E\], .text-\[\#8E3A52\]
+  ) {
+  color: #ffa3b5 !important;
+}
+
+/* Chữ thân trong hộp đỏ */
+.night-mode .nm-scope :is(
+    .text-\[\#7D3547\], .text-\[\#6D3545\], .text-\[\#6E3644\], .text-\[\#6C3A48\], .text-\[\#703C48\],
+    .text-\[\#663542\], .text-\[\#5A3644\], .text-\[\#5E444D\], .text-\[\#4E3D46\], .text-\[\#4A2E3D\],
+    .text-\[\#7A5360\], .text-\[\#664A58\], .text-\[\#7A5969\], .text-\[\#5C4959\]
+  ) {
+  color: #f3c9d3 !important;
+}
+
+/* Hồng / tím nhấn */
+.night-mode .nm-scope :is(
+    .text-\[\#C95A8A\], .text-\[\#C25584\], .text-\[\#B84C7B\], .text-\[\#B04A78\], .text-\[\#9B4269\],
+    .text-\[\#8E5B80\], .text-\[\#7F5276\], .text-\[\#7E5587\], .text-\[\#7A5285\]
+  ) {
+  color: #f5b3d1 !important;
+}
+
+/* Xanh lá (đạt / an toàn) */
+.night-mode .nm-scope :is(
+    .text-\[\#1E6B50\], .text-\[\#1E7554\], .text-\[\#1E7A58\], .text-\[\#216E50\], .text-\[\#217856\],
+    .text-\[\#23634B\], .text-\[\#247A59\], .text-\[\#2B664F\], .text-\[\#2B7A5C\], .text-\[\#2E8565\],
+    .text-\[\#2E9B73\], .text-\[\#2F8A68\], .text-\[\#3B7A62\], .text-\[\#3EA37D\], .text-\[\#457865\],
+    .text-\[\#4E6F61\], .text-\[\#4E8F76\]
+  ) {
+  color: #8fe3c0 !important;
+}
+
+/* Xanh dương nhấn (liên kết, nhãn) */
+.night-mode .nm-scope :is(
+    .text-\[\#357CA3\], .text-\[\#3E7EA2\], .text-\[\#3E7FA3\], .text-\[\#4589AF\], .text-\[\#468BB0\],
+    .text-\[\#4B8BB0\], .text-\[\#4C86A8\]
+  ) {
+  color: #9cd2f2 !important;
+}
+
+/* Xanh xám (chữ thân trong hộp xanh) */
+.night-mode .nm-scope :is(
+    .text-\[\#2F4E63\], .text-\[\#355E75\], .text-\[\#3B5B6E\], .text-\[\#455A6B\], .text-\[\#496A80\],
+    .text-\[\#4A5E72\], .text-\[\#4B6373\], .text-\[\#4E6B80\], .text-\[\#536B7D\], .text-\[\#557489\],
+    .text-\[\#5A6C7D\], .text-\[\#5A6F80\], .text-\[\#5A7B90\], .text-\[\#6A7F8F\], .text-\[\#6C7F8E\]
+  ) {
+  color: #bccde2 !important;
+}
+
+/* Vàng / hổ phách (lưu ý) */
+.night-mode .nm-scope :is(.text-\[\#7A5200\], .text-\[\#8A5A00\], .text-\[\#7A5613\], .text-\[\#A67118\]) {
+  color: #f2d58a !important;
+}
+
+.night-mode .nm-scope .text-\[\#5A4A2A\] {
+  color: #ebddb0 !important;
+}
+
+.night-mode .nm-scope .text-\[\#9ED8F6\] {
+  color: #9ed8f6 !important;
+}
+
+/* --- Nền: khối sáng → tông đêm cùng ý nghĩa --- */
+.night-mode .nm-scope :is(
+    .bg-white, .bg-\[\#FCFAF2\], .bg-\[\#EDE6EE\], .bg-\[\#F3E9F0\], .bg-\[\#F3EEF6\], .bg-\[\#F4EDF2\],
+    .bg-\[\#F4F7FA\], .bg-\[\#F6ECF3\], .bg-\[\#F6EFF8\], .bg-\[\#F7F3FA\], .bg-\[\#F7F5F8\], .bg-\[\#F8F6F8\]
+  ) {
+  background-color: #252e45 !important;
+}
+
+.night-mode .nm-scope :is(
+    .bg-\[\#FCE4EE\], .bg-\[\#FFE8EE\], .bg-\[\#FFEAF2\], .bg-\[\#FFF0F3\], .bg-\[\#FFF0F5\], .bg-\[\#FFF0F6\],
+    .bg-\[\#FFF1F4\], .bg-\[\#FFF2F5\], .bg-\[\#FFF2F7\], .bg-\[\#FFF4F6\], .bg-\[\#FFF4F7\], .bg-\[\#FFF4F8\], .bg-\[\#FFF4F9\],
+    .bg-\[\#FFF5F9\], .bg-\[\#FFF5FA\], .bg-\[\#FFF6FA\], .bg-\[\#FFF7FA\], .bg-\[\#FFF8FB\], .bg-\[\#F7EFF6\]
+  ) {
+  background-color: #3a2133 !important;
+}
+
+.night-mode .nm-scope :is(.bg-\[\#FFF4DB\], .bg-\[\#FFF8E6\], .bg-\[\#FFF8E8\], .bg-\[\#FFF9EC\], .bg-\[\#FFFDF4\]) {
+  background-color: #373020 !important;
+}
+
+.night-mode .nm-scope :is(.bg-\[\#E6F8F0\], .bg-\[\#EAF8F1\], .bg-\[\#EDF9F4\], .bg-\[\#F2FBF7\], .bg-\[\#F7FAF9\], .bg-\[\#ECF8F8\]) {
+  background-color: #173a30 !important;
+}
+
+.night-mode .nm-scope :is(
+    .bg-\[\#E8F4FD\], .bg-\[\#EBF6FC\], .bg-\[\#EDF7FC\], .bg-\[\#F2F9FD\], .bg-\[\#F4FAFE\], .bg-\[\#F6FAFD\], .bg-\[\#F7FBFE\]
+  ) {
+  background-color: #1b2e46 !important;
+}
+
+.night-mode .nm-scope :is(.bg-white\/75, .bg-white\/85, .bg-white\/92, .bg-white\/95) {
+  background-color: rgba(30, 37, 56, 0.9) !important;
+}
+
+/* Thẻ chính giữ đúng nền #1E2538 (kể cả khi có thêm bg-white) */
+.night-mode .nm-scope .baloom-surface:not([data-night-tint]) {
+  background-color: #1e2538 !important;
+}
+
+/* --- Viền --- */
+.night-mode .nm-scope [class*='border-[#'] {
+  border-color: #34405e !important;
+}
+
+.night-mode .nm-scope :is(
+    .border-\[\#ECBFD1\], .border-\[\#F0B6C8\], .border-\[\#F0BBD3\], .border-\[\#F1CADE\], .border-\[\#F2A9BC\],
+    .border-\[\#F2BAC8\], .border-\[\#F2BAC9\], .border-\[\#F2BDCE\], .border-\[\#F2C3D6\], .border-\[\#F2C3D8\],
+    .border-\[\#F2C3D9\], .border-\[\#F2C5D1\], .border-\[\#F2C5D8\], .border-\[\#F2C6D2\], .border-\[\#F2C6DC\],
+    .border-\[\#F2C8DC\], .border-\[\#F2CCE0\], .border-\[\#F2CEE0\], .border-\[\#F3BCCB\], .border-\[\#F3C4DC\],
+    .border-\[\#F3C5D5\], .border-\[\#F3C8DC\], .border-\[\#F3C9DD\], .border-\[\#F3D2E2\], .border-\[\#F4BCCB\],
+    .border-\[\#F4BFCE\], .border-\[\#F4C8D6\], .border-\[\#F4C8DC\], .border-\[\#F4C8DD\], .border-\[\#F4CFE0\],
+    .border-\[\#F4D5E2\], .border-\[\#F4D9E7\], .border-\[\#F5C5D2\], .border-\[\#F5CAD9\], .border-\[\#F5CBD6\],
+    .border-\[\#F5CBE0\], .border-\[\#F5CDE0\], .border-\[\#F6C8D6\], .border-\[\#F6CED8\], .border-\[\#F6CEDC\],
+    .border-\[\#F6D5E3\]
+  ) {
+  border-color: #6e3a52 !important;
+}
+
+.night-mode .nm-scope :is(.border-\[\#F0D79A\], .border-\[\#F2E2B6\], .border-\[\#F4DBA2\], .border-\[\#F0C36A\]) {
+  border-color: #7a6430 !important;
+}
+
+.night-mode .nm-scope :is(
+    .border-\[\#9ADBC0\], .border-\[\#A5DFC9\], .border-\[\#B0E2CC\], .border-\[\#B8E4D3\], .border-\[\#BFE6D3\],
+    .border-\[\#CBECE0\], .border-\[\#D4E6DD\]
+  ) {
+  border-color: #2f6e57 !important;
+}
+
+.night-mode .nm-scope :is(
+    .border-\[\#A8D1E7\], .border-\[\#9CCBE6\], .border-\[\#C3E1F3\], .border-\[\#C5E3F4\], .border-\[\#C6E1F2\],
+    .border-\[\#C6E2F3\], .border-\[\#C6E3F4\], .border-\[\#C6E4F5\], .border-\[\#C7E2F3\], .border-\[\#C9E3F3\],
+    .border-\[\#CBE2F2\], .border-\[\#CBE4F4\], .border-\[\#CBE4F5\], .border-\[\#CBE5F4\], .border-\[\#CCE2F2\],
+    .border-\[\#CDE4F4\], .border-\[\#CFE3EF\], .border-\[\#CFE6F5\], .border-\[\#D4E7F2\], .border-\[\#D4E7F4\],
+    .border-\[\#D4E8F5\], .border-\[\#D6EAF6\], .border-\[\#D8ECF7\], .border-\[\#DAEBF7\], .border-\[\#DCE9F2\],
+    .border-\[\#E2EFF7\], .border-\[\#E4EFF6\], .border-\[\#E6EFF6\], .border-\[\#E6F1F8\]
+  ) {
+  border-color: #30597a !important;
+}
+
+.night-mode .nm-scope :is(.border-\[\#DFD0EC\], .border-\[\#E2D0EA\]) {
+  border-color: #4d4170 !important;
+}
+
+/* Viền nhấn đậm giữ nguyên màu (đọc rõ trên nền tối) */
+.night-mode .nm-scope .border-\[\#E85B78\] { border-color: #e85b78 !important; }
+.night-mode .nm-scope .border-\[\#EB8DB5\] { border-color: #eb8db5 !important; }
+.night-mode .nm-scope .border-\[\#EC6C89\] { border-color: #ec6c89 !important; }
+.night-mode .nm-scope .border-\[\#EC869E\] { border-color: #ec869e !important; }
+.night-mode .nm-scope .border-\[\#EE9EB2\] { border-color: #b8607a !important; }
+.night-mode .nm-scope .border-\[\#2E9B73\] { border-color: #2e9b73 !important; }
+.night-mode .nm-scope .border-\[\#357CA3\] { border-color: #4a94bd !important; }
+.night-mode .nm-scope .border-\[\#45A582\] { border-color: #45a582 !important; }
+.night-mode .nm-scope .border-\[\#68C39F\] { border-color: #4fa786 !important; }
+.night-mode .nm-scope .border-\[\#6BC8A1\] { border-color: #4fa786 !important; }
+.night-mode .nm-scope .border-\[\#7BB8D8\] { border-color: #4a94bd !important; }
+.night-mode .nm-scope .border-\[\#7ED0AD\] { border-color: #4fa786 !important; }
+.night-mode .nm-scope .border-t-\[\#EB8DB5\] { border-top-color: #eb8db5 !important; }
+
+/* --- Ảnh minh họa Baloom (nền kem đục): dịu sáng + khung cùng tông để không chói --- */
+.night-mode .nm-scope img {
+  filter: brightness(0.86) saturate(0.95);
+}
+
+.night-mode .nm-scope .illus-frame {
+  background-color: #d9d7cf !important;
+  border-color: #3a4560 !important;
+}
+
+.night-mode .nm-scope video {
+  filter: none;
 }
 
 /* Giữ trạng thái DOM của 5 tab SPA bằng content-visibility: hidden (không dựng lại trang mỗi lần đổi tab) */
@@ -209,7 +431,80 @@ html:active-view-transition-type(backward)::view-transition-new(page-content) {
   }
 }
 
+/* Đổi tình huống / đổi bước SOS: bắt đầu từ 45% (không bao giờ trắng trống), lắng nhẹ 4px */
+@keyframes sosSwap {
+  from {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Danh sách ↔ Chi tiết bài học: vào từ phải (mở bài) hoặc từ trái (quay lại danh sách) */
+@keyframes detailEnter {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes listReturn {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Giải thích đáp án quiz / ô kết quả: mở cao dần bằng grid 0fr → 1fr */
+@keyframes revealRows {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.reveal-rows {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.reveal-rows > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .sos-swap {
+    animation: sosSwap 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .detail-enter {
+    animation: detailEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .list-return {
+    animation: listReturn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .reveal-rows {
+    animation: revealRows 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .fallback-enter-forward {
     animation: panelSlideForward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -316,6 +611,22 @@ input[type='range'].fever-slider::-webkit-slider-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Tắt các chuyển động không nằm trong khối no-preference (pop, xoay thẻ, co giãn hàng) */
+  .check-circle-pop,
+  .timeline-row-wrap.is-restored {
+    animation: none !important;
+  }
+
+  .flip-card,
+  .tilted-backing,
+  .notice-toast-wrap,
+  .timeline-row-wrap,
+  .timeline-card-box,
+  .timeline-badge-slot {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
   ::view-transition-group(root),
   ::view-transition-group(baloom-header),
   ::view-transition-group(baloom-nav),

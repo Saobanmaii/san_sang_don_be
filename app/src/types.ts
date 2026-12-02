@@ -10,6 +10,22 @@ export interface EmergencyContact {
   phone: string;
 }
 
+export interface TheoryQuizRecord {
+  /** Số câu đúng cao nhất từng đạt ở lượt làm đủ bộ câu hỏi */
+  bestScore: number;
+  /** Tổng số câu của bài */
+  total: number;
+  /** Điểm của lượt làm đủ bộ gần nhất */
+  lastScore: number;
+  /** Tổng số lượt đã nộp bài */
+  attempts: number;
+  /** Danh sách id các câu đang còn sai (để ôn riêng câu sai & xem lại lỗi sai) */
+  wrongQuestionIds: string[];
+  /** Lưu lựa chọn gần nhất theo questionId -> label đáp án đã chọn để xem lại chi tiết bất cứ lúc nào */
+  lastChosenLabels?: Record<string, string>;
+  updatedAt: string;
+}
+
 export interface LocalProfile {
   onboarded?: boolean;
   stage: BabyStage;
@@ -27,6 +43,12 @@ export interface LocalProfile {
   checkedShopItemIds?: string[];
   completedDrillIds?: string[];
   checkedCheckupIds?: string[];
+  /** Id bài Luyện tập thao tác đã hoàn thành (PRACTICE_LESSONS trong learningCurriculum.ts) */
+  completedPracticeIds?: string[];
+  /** Id bài Lý thuyết đã làm đạt bài kiểm tra quiz (THEORY_LESSONS trong learningCurriculum.ts) */
+  completedTheoryIds?: string[];
+  /** Lịch sử điểm & câu sai của từng bài kiểm tra Lý thuyết (chỉ lưu trên máy) */
+  theoryQuizProgress?: Record<string, TheoryQuizRecord>;
   /** Chỉ lưu trên máy. Nơi gọi api.updateProfile phải bỏ field này trước khi gửi (số điện thoại người khác). */
   emergencyContacts?: EmergencyContact[];
 }
@@ -344,12 +366,25 @@ export interface NoBuyItem {
   source?: string;
 }
 
+export interface PregnancyRedFlagStepCard {
+  step: number;
+  title: string;
+  detail: string;
+  image: string;
+  fallbackImage: string;
+}
+
 export interface PregnancyRedFlag {
   id: string;
   title: string;
+  /** Nhãn ngắn cho ô bấm trên trang SOS */
+  shortTitle?: string;
   urgency: 'call_115' | 'go_hospital';
   summary: string;
+  /** Bản chữ cũ, giữ để tương thích. UI mới đọc stepCards. */
   steps: string[];
+  /** Thẻ hành động từng bước có hình (giống SOS Sau sinh), đọc trong 3 giây */
+  stepCards?: PregnancyRedFlagStepCard[];
   doNotDo: string[];
   /** Có một trong các điều này thì gọi 115 / đi ngay, KHÔNG dùng bộ đếm nữa */
   goNowWhen?: string[];
@@ -403,6 +438,11 @@ export interface EmergencyTriageScenario {
   steps: EmergencyTriageStep[];
   /** Hộp "Chuyển đỏ, gọi 115 ngay nếu..." */
   escalateToRedWhen: string[];
+  /**
+   * Điều kiện phải DỪNG thao tác hiện tại và chuyển sang ép tim CPR (kịch bản 'bat-tinh').
+   * Có giá trị thì trang SOS hiện hộp cảnh báo + nút chuyển luồng 1 chạm ngay trên thẻ bước.
+   */
+  stopAndSwitchToCprWhen?: string;
   doNotDo: string[];
   /** Rỗng = không có 3D. Chỉ sặc < 1 tuổi và co giật có giá trị. */
   pose3dId: string;

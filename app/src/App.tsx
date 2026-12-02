@@ -9,6 +9,7 @@ import type {
   LocalProfile,
   NavTab,
   PregnancyTab,
+  TheoryQuizRecord,
   UserProfile,
   VrSessionDetail,
 } from './types';
@@ -30,11 +31,14 @@ import {
   subscribeActivity,
   getBabyKey,
 } from './data/activityTracker';
+import { PRACTICE_LESSONS, THEORY_LESSONS } from './data/learningCurriculum';
+import { SHOP_ESSENTIALS } from './data/pregnancyData';
+import { resolvePose3D } from './data/sequences3d';
 import { HomePage } from './pages/HomePage';
 import { CryingPage } from './pages/CryingPage';
 import { SosQuickPage } from './pages/SosQuickPage';
 import { QaSymptomPage } from './pages/QaSymptomPage';
-import { StudyHubPage } from './pages/StudyHubPage';
+import StudyHubPage, { type StudyHubPageProps } from './pages/StudyHubPage';
 import { PregnancyHomePage } from './pages/PregnancyHomePage';
 import { PregnancyFoodPage } from './pages/PregnancyFoodPage';
 import { PregnancyShopPage } from './pages/PregnancyShopPage';
@@ -70,6 +74,19 @@ type DocumentWithViewTransitions = Document & {
   activeViewTransition?: unknown;
 };
 
+type StudyJumpOptions = {
+  studySubTab?: StudyHubPageProps['initialSubTab'];
+  /** Mã tư thế 3D cũ (vd choking_chest_thrust) hoặc mã chuỗi seq_*; giữ nguyên để StudyHub đọc đúng nhịp */
+  poseId?: string;
+  practiceId?: string;
+  theoryId?: string;
+};
+
+type SosJumpOptions = {
+  scenarioId?: string;
+  highlightZone?: string;
+};
+
 function defaultBirthDateIso(): string {
   const d = new Date();
   d.setDate(d.getDate() - 42);
@@ -82,12 +99,55 @@ function defaultDueDateIso(pregnancyWeek = 34): string {
   return localDateKey(d);
 }
 
+/** Mã bài luyện cũ (thẻ luyện cờ đỏ trước 01/12) → bài Luyện tập mới tương ứng */
+const LEGACY_DRILL_TO_PRACTICE: Record<string, string> = {
+  'pp-choking-infant': 'prac_choking_infant',
+  'pp-choking-toddler': 'prac_choking_toddler',
+  'pp-febrile-seizure': 'prac_seizure',
+  'pp-fall-burn': 'prac_burn_fall',
+};
+
+/**
+ * Chuyển tiến độ cũ (completedPrenatal3dIds: mã chuỗi/tư thế 3D · completedDrillIds: mã thẻ luyện)
+ * sang completedPracticeIds. Chạy một lần: sau khi chuyển thì xóa mảng cũ để bỏ đánh dấu không bị "hồi sinh".
+ */
+function migrateLegacyPractice(parsed: Partial<LocalProfile>): Pick<
+  LocalProfile,
+  'completedPracticeIds' | 'completedPrenatal3dIds' | 'completedDrillIds'
+> {
+  const ids = new Set<string>(Array.isArray(parsed.completedPracticeIds) ? parsed.completedPracticeIds : []);
+  const legacy3d = Array.isArray(parsed.completedPrenatal3dIds) ? parsed.completedPrenatal3dIds : [];
+  const legacyDrills = Array.isArray(parsed.completedDrillIds) ? parsed.completedDrillIds : [];
+  for (const oldId of legacy3d) {
+    const seqId = oldId.startsWith('seq_') ? oldId : resolvePose3D(oldId)?.sequenceId;
+    const lesson = seqId ? PRACTICE_LESSONS.find((l) => l.sequence3dId === seqId) : undefined;
+    if (lesson) ids.add(lesson.id);
+  }
+  for (const oldId of legacyDrills) {
+    const mapped = LEGACY_DRILL_TO_PRACTICE[oldId];
+    if (mapped) ids.add(mapped);
+  }
+  return { completedPracticeIds: Array.from(ids), completedPrenatal3dIds: [], completedDrillIds: [] };
+}
+
+function loadStoredVrSession(): VrSessionDetail | null {
+  try {
+    const raw = localStorage.getItem(VR_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as VrSessionDetail;
+    return parsed && typeof parsed.claimCode === 'string' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadLocalProfile(): LocalProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<LocalProfile>;
       const week = typeof parsed.pregnancyWeek === 'number' ? parsed.pregnancyWeek : 34;
+      const practice = migrateLegacyPractice(parsed);
       return {
         onboarded: Boolean(parsed.onboarded),
         stage: parsed.stage === 'PREGNANCY' ? 'PREGNANCY' : 'POSTPARTUM',
@@ -100,10 +160,16 @@ function loadLocalProfile(): LocalProfile {
         vitaminDTime: parsed.vitaminDTime || '08:00',
         vitaminDTakenDate: parsed.vitaminDTakenDate ?? null,
         dueDate: parsed.dueDate || defaultDueDateIso(week),
-        completedPrenatal3dIds: Array.isArray(parsed.completedPrenatal3dIds) ? parsed.completedPrenatal3dIds : [],
+        completedPrenatal3dIds: practice.completedPrenatal3dIds,
         checkedShopItemIds: Array.isArray(parsed.checkedShopItemIds) ? parsed.checkedShopItemIds : [],
-        completedDrillIds: Array.isArray(parsed.completedDrillIds) ? parsed.completedDrillIds : [],
+        completedDrillIds: practice.completedDrillIds,
         checkedCheckupIds: Array.isArray(parsed.checkedCheckupIds) ? parsed.checkedCheckupIds : [],
+        completedPracticeIds: practice.completedPracticeIds,
+        completedTheoryIds: Array.isArray(parsed.completedTheoryIds) ? parsed.completedTheoryIds : [],
+        theoryQuizProgress:
+          parsed.theoryQuizProgress && typeof parsed.theoryQuizProgress === 'object'
+            ? parsed.theoryQuizProgress
+            : {},
         emergencyContacts: Array.isArray(parsed.emergencyContacts) ? parsed.emergencyContacts : [],
       };
     }
@@ -126,18 +192,34 @@ function loadLocalProfile(): LocalProfile {
     checkedShopItemIds: [],
     completedDrillIds: [],
     checkedCheckupIds: [],
+    completedPracticeIds: [],
+    completedTheoryIds: [],
     emergencyContacts: [],
   };
 }
 
-function computeAgeWeeks(birthDateIso: string): number {
+/** Số ngày tuổi (theo nửa đêm giờ máy). Ngày sinh lỗi thì coi như 6 tuần. */
+function computeAgeDays(birthDateIso: string): number {
   const parts = (birthDateIso || '').split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return 6;
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return 42;
   const birth = new Date(parts[0], parts[1] - 1, parts[2]);
   const today = new Date();
   const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const diffDays = Math.max(0, Math.floor((todayMidnight.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24)));
-  return Math.max(1, Math.floor(diffDays / 7));
+  return Math.max(0, Math.round((todayMidnight.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24)));
+}
+
+function computeAgeWeeks(birthDateIso: string): number {
+  return Math.max(1, Math.floor(computeAgeDays(birthDateIso) / 7));
+}
+
+/** Kiểm tra bé đã tới sinh nhật tròn 1 tuổi theo lịch (không lệch 1 ngày khi có năm nhuận). */
+function computeHasReachedOneYear(birthDateIso: string): boolean {
+  const parts = (birthDateIso || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return false;
+  const firstBirthday = new Date(parts[0] + 1, parts[1] - 1, parts[2]);
+  const today = new Date();
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return todayMidnight.getTime() >= firstBirthday.getTime();
 }
 
 function formatAgeLabel(ageWeeks: number): string {
@@ -150,7 +232,8 @@ function formatAgeLabel(ageWeeks: number): string {
 export function App() {
   const [profile, setProfile] = useState<LocalProfile>(loadLocalProfile);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [vrSession, setVrSession] = useState<VrSessionDetail | null>(null);
+  // F5 vẫn giữ phiên VR đã tra (khách chưa đăng nhập cũng không mất)
+  const [vrSession, setVrSession] = useState<VrSessionDetail | null>(loadStoredVrSession);
 
   // 2 bộ 5-slot đối xứng (4 Tab + Nút SOS ở giữa)
   const [activeTab, setActiveTab] = useState<NavTab>('home');
@@ -158,17 +241,16 @@ export function App() {
   const [fallbackDir, setFallbackDir] = useState<'forward' | 'backward' | null>(null);
 
   // Deep-link states kèm nonce
-  const [studyJump, setStudyJump] = useState<{
-    subTab?: '3d' | 'drills' | 'age_guide';
-    poseId?: string;
+  const [studyJump, setStudyJump] = useState<StudyJumpOptions & { nonce: number }>({ nonce: 0 });
+  // SOS hành trình Sau sinh: mặc định SOS của bé; mở cờ đỏ thai kỳ (prf_*) thì stage = PREGNANCY
+  const [sosJump, setSosJump] = useState<SosJumpOptions & { stage: BabyStage; nonce: number }>({
+    stage: 'POSTPARTUM',
+    nonce: 0,
+  });
+  const [pregnancySosJump, setPregnancySosJump] = useState<SosJumpOptions & {
+    stage: BabyStage;
     nonce: number;
-  }>({ nonce: 0 });
-  const [sosJump, setSosJump] = useState<{
-    scenarioId?: string;
-    open3d?: boolean;
-    highlightZone?: string | null;
-    nonce: number;
-  }>({ nonce: 0 });
+  }>({ stage: 'PREGNANCY', nonce: 0 });
 
   const [nightMode, setNightMode] = useState(false);
   const [activityVersion, setActivityVersion] = useState(0);
@@ -201,6 +283,11 @@ export function App() {
   const viewRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const ageWeeks = useMemo(() => computeAgeWeeks(profile.babyBirthDate), [profile.babyBirthDate]);
+  const ageDays = useMemo(() => computeAgeDays(profile.babyBirthDate), [profile.babyBirthDate]);
+  const hasReachedOneYear = useMemo(
+    () => computeHasReachedOneYear(profile.babyBirthDate),
+    [profile.babyBirthDate],
+  );
   const tokens = useMemo(() => getThemeTokens(profile.babyGender), [profile.babyGender]);
   const babyKey = useMemo(
     () => getBabyKey(profile.babyName, profile.babyBirthDate),
@@ -256,15 +343,20 @@ export function App() {
     }
   };
 
-  const handleUpdateProfile = (patch: Partial<LocalProfile>) => {
+  const handleUpdateProfile = (
+    patch: Partial<LocalProfile> | ((prev: LocalProfile) => Partial<LocalProfile> | null),
+    syncWithServer = true,
+  ) => {
     setProfile((prev) => {
-      const next = { ...prev, ...patch };
+      const changes = typeof patch === 'function' ? patch(prev) : patch;
+      if (!changes) return prev;
+      const next = { ...prev, ...changes };
       try {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
       } catch {
         // ignore
       }
-      if (user) {
+      if (user && syncWithServer) {
         const {
           emergencyContacts: _ec,
           onboarded: _ob,
@@ -272,6 +364,9 @@ export function App() {
           checkedShopItemIds: _csi,
           completedDrillIds: _cdi,
           checkedCheckupIds: _cci,
+          completedPracticeIds: _cpi,
+          completedTheoryIds: _cti,
+          theoryQuizProgress: _tqp,
           ...serverSafe
         } = next;
         void api.updateProfile(serverSafe).then(setUser).catch(() => {});
@@ -313,30 +408,34 @@ export function App() {
     }
   };
 
-  const handleNavigatePostpartum = (
-    tab: NavTab,
-    options?: {
-      poseId?: string;
-      studySubTab?: '3d' | 'drills' | 'age_guide';
-      scenarioId?: string;
-      openEmergency3d?: boolean;
-      highlightZone?: string | null;
-    }
-  ) => {
+  const applyStudyJump = (options?: StudyJumpOptions) => {
+    const { studySubTab, poseId, practiceId, theoryId } = options ?? {};
+    if (!studySubTab && !poseId && !practiceId && !theoryId) return;
+    setStudyJump((prev) => ({
+      studySubTab: studySubTab ?? (theoryId ? 'theory' : 'practice'),
+      // Không đổi sang mã chuỗi ở đây: StudyHubPage tự phân giải và lấy đúng chỉ số nhịp (vd ấn ngực = nhịp 4)
+      poseId,
+      practiceId,
+      theoryId,
+      nonce: prev.nonce + 1,
+    }));
+  };
+
+  const handleNavigatePostpartum = (tab: NavTab, options?: StudyJumpOptions & SosJumpOptions) => {
     const applyJumps = () => {
-      if (options?.poseId || options?.studySubTab) {
-        setStudyJump({
-          subTab: options.studySubTab ?? '3d',
-          poseId: options.poseId,
-          nonce: Date.now(),
-        });
-      }
-      if (options?.scenarioId || options?.openEmergency3d) {
-        setSosJump({
-          scenarioId: options.scenarioId,
-          open3d: options.openEmergency3d,
-          highlightZone: options.highlightZone ?? null,
-          nonce: Date.now(),
+      if (tab === 'study') applyStudyJump(options);
+      if (tab === 'sos') {
+        const scenarioId = options?.scenarioId;
+        const opensPregnancyFlag = Boolean(scenarioId?.startsWith('prf_'));
+        // Nút SOS ở thanh dưới (không kèm mã) đưa về SOS của bé nếu đang xem cờ đỏ thai kỳ
+        setSosJump((prev) => {
+          if (!scenarioId && !options?.highlightZone && prev.stage === 'POSTPARTUM') return prev;
+          return {
+            stage: opensPregnancyFlag ? 'PREGNANCY' : 'POSTPARTUM',
+            scenarioId,
+            highlightZone: options?.highlightZone,
+            nonce: prev.nonce + 1,
+          };
         });
       }
     };
@@ -363,14 +462,23 @@ export function App() {
 
   const handleNavigatePregnancy = (
     tab: PregnancyTab,
-    options?: { studySubTab?: '3d' | 'drills'; redFlagId?: string }
+    options?: StudyJumpOptions & SosJumpOptions & { redFlagId?: string },
   ) => {
     const applyJumps = () => {
-      if (options?.studySubTab) {
-        setStudyJump({ subTab: options.studySubTab, nonce: Date.now() });
-      }
-      if (options?.redFlagId) {
-        setSosJump({ scenarioId: options.redFlagId, nonce: Date.now() });
+      if (tab === 'p_study') applyStudyJump(options);
+      if (tab === 'p_sos') {
+        const redFlagId = options?.redFlagId;
+        // Nút SOS của mẹ bầu trở về cờ đỏ thai kỳ sau khi xem một tình huống của bé.
+        const opensBabySos = !redFlagId && options !== undefined && 'scenarioId' in options;
+        setPregnancySosJump((prev) => {
+          if (!opensBabySos && !redFlagId && prev.stage === 'PREGNANCY') return prev;
+          return {
+            stage: opensBabySos ? 'POSTPARTUM' : 'PREGNANCY',
+            scenarioId: redFlagId ?? options?.scenarioId,
+            highlightZone: options?.highlightZone,
+            nonce: prev.nonce + 1,
+          };
+        });
       }
     };
 
@@ -392,6 +500,35 @@ export function App() {
       if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
       viewRefs.current[tab]?.focus({ preventScroll: true });
     });
+  };
+
+  /** Quay về SOS đúng hành trình sau khi xem SOS của hành trình kia */
+  const backToJourneySos = () => {
+    if (profile.stage === 'PREGNANCY') {
+      setPregnancySosJump((prev) => ({ stage: 'PREGNANCY', nonce: prev.nonce + 1 }));
+    } else {
+      setSosJump((prev) => ({ stage: 'POSTPARTUM', nonce: prev.nonce + 1 }));
+    }
+    scrollMainToTop(true);
+  };
+
+  const handleJumpToSos = (scenarioId?: string, highlightZone?: string) => {
+    if (profile.stage === 'POSTPARTUM') {
+      // Mã prf_* mở SOS cờ đỏ thai kỳ, mã khác mở SOS của bé
+      handleNavigatePostpartum('sos', { scenarioId, highlightZone });
+    } else if (scenarioId?.startsWith('prf_')) {
+      handleNavigatePregnancy('p_sos', { redFlagId: scenarioId });
+    } else {
+      handleNavigatePregnancy('p_sos', { scenarioId, highlightZone });
+    }
+  };
+
+  const openTheoryLesson = (theoryId: string) => {
+    if (profile.stage === 'PREGNANCY') {
+      handleNavigatePregnancy('p_study', { studySubTab: 'theory', theoryId });
+    } else {
+      handleNavigatePostpartum('study', { studySubTab: 'theory', theoryId });
+    }
   };
 
   const handleQuickSwitchDemo = () => {
@@ -436,19 +573,49 @@ export function App() {
     window.setTimeout(() => setBirthCelebrationName(null), 2200);
   };
 
-  const handleTogglePrenatal3dDone = (moduleId: string) => {
-    const current = profile.completedPrenatal3dIds ?? [];
-    const next = current.includes(moduleId)
-      ? current.filter((id) => id !== moduleId)
-      : [...current, moduleId];
-    handleUpdateProfile({ completedPrenatal3dIds: next });
+  const handleTogglePracticeDone = (lessonId: string) => {
+    handleUpdateProfile((prev) => {
+      const current = prev.completedPracticeIds ?? [];
+      return {
+        completedPracticeIds: current.includes(lessonId)
+          ? current.filter((id) => id !== lessonId)
+          : [...current, lessonId],
+      };
+    }, false);
   };
 
-  const handleMarkDrillCompleted = (drillId: string) => {
-    const current = profile.completedDrillIds ?? [];
-    if (!current.includes(drillId)) {
-      handleUpdateProfile({ completedDrillIds: [...current, drillId] });
-    }
+  /** Đúng hết quiz: chỉ THÊM vào danh sách đã luyện (không bật/tắt), làm lại quiz không bị lệch tiến độ */
+  const handleMarkPracticeDone = (lessonId: string) => {
+    handleUpdateProfile((prev) => {
+      const current = prev.completedPracticeIds ?? [];
+      if (current.includes(lessonId)) return null;
+      return { completedPracticeIds: [...current, lessonId] };
+    }, false);
+  };
+
+  const handleMarkTheoryDone = (lessonId: string) => {
+    handleUpdateProfile((prev) => {
+      const current = prev.completedTheoryIds ?? [];
+      if (current.includes(lessonId)) return null;
+      return { completedTheoryIds: [...current, lessonId] };
+    }, false);
+  };
+
+  const handleSaveTheoryQuizResult = (lessonId: string, record: TheoryQuizRecord, passed: boolean) => {
+    handleUpdateProfile((prev) => {
+      const prevCompleted = prev.completedTheoryIds ?? [];
+      const nextCompleted =
+        passed && !prevCompleted.includes(lessonId)
+          ? [...prevCompleted, lessonId]
+          : prevCompleted;
+      return {
+        completedTheoryIds: nextCompleted,
+        theoryQuizProgress: {
+          ...(prev.theoryQuizProgress ?? {}),
+          [lessonId]: record,
+        },
+      };
+    }, false);
   };
 
   const handleToggleShopChecked = (itemId: string) => {
@@ -516,27 +683,56 @@ export function App() {
   };
 
   const isPregnancy = profile.stage === 'PREGNANCY';
+  const completedPracticeIds = profile.completedPracticeIds ?? [];
+  const completedTheoryIds = profile.completedTheoryIds ?? [];
+  const checkedShopItemIds = profile.checkedShopItemIds ?? [];
+  const completedPracticeCount = PRACTICE_LESSONS.filter(({ id }) => completedPracticeIds.includes(id)).length;
+  const completedTheoryCount = THEORY_LESSONS.filter(({ id }) => completedTheoryIds.includes(id)).length;
+  const checkedShopCount = SHOP_ESSENTIALS.filter(({ id }) => checkedShopItemIds.includes(id)).length;
+  const studyHubProps = {
+    ageWeeks,
+    pregnancyWeek: profile.pregnancyWeek,
+    gender: profile.babyGender,
+    nightMode,
+    initialSubTab: studyJump.studySubTab,
+    initialPoseId: studyJump.poseId,
+    initialPracticeId: studyJump.practiceId,
+    initialTheoryId: studyJump.theoryId,
+    studyNonce: studyJump.nonce,
+    user,
+    onUserChange: setUser,
+    vrSession,
+    onVrSessionChange: handleVrSessionChange,
+    completedPracticeIds,
+    onTogglePracticeDone: handleTogglePracticeDone,
+    onMarkPracticeDone: handleMarkPracticeDone,
+    completedTheoryIds,
+    onMarkTheoryDone: handleMarkTheoryDone,
+    theoryQuizProgress: profile.theoryQuizProgress ?? {},
+    onSaveTheoryQuizResult: handleSaveTheoryQuizResult,
+    onJumpToSos: handleJumpToSos,
+    onScrollToTop: () => scrollMainToTop(true),
+  } satisfies Omit<StudyHubPageProps, 'journey' | 'isActive'>;
 
   const pregnancyHeaderMeta: Record<PregnancyTab, { title: string; subtitle: string }> = {
     p_home: {
       title: `Đón ${profile.babyName}`,
-      subtitle: '',
+      subtitle: 'Lịch khám và việc cần làm',
     },
     p_food: {
       title: 'Tra Cứu Ăn Uống',
-      subtitle: '',
+      subtitle: 'Món ăn và thực đơn cho mẹ',
     },
-    p_sos: {
-      title: 'SOS Khẩn Cấp Mẹ Bầu',
-      subtitle: 'Gọi 115, cờ đỏ thai kỳ, đếm gò',
-    },
+    p_sos: pregnancySosJump.stage === 'POSTPARTUM'
+      ? { title: 'SOS Cấp Cứu Cho Bé', subtitle: 'Gọi 115, hướng dẫn từng bước' }
+      : { title: 'SOS Khẩn Cấp Mẹ Bầu', subtitle: 'Gọi 115, cờ đỏ thai kỳ, đếm gò' },
     p_study: {
-      title: 'Học & Luyện Tiền Sản',
-      subtitle: 'Mô hình 3D, tình huống & kính VR',
+      title: 'Học tập',
+      subtitle: 'Luyện tập thao tác, lý thuyết & quiz',
     },
     p_shop: {
       title: 'Sắm Đồ Đón Bé',
-      subtitle: '',
+      subtitle: 'Đồ cần mua theo ngân sách',
     },
   };
 
@@ -549,17 +745,17 @@ export function App() {
       title: 'Dỗ Bé Dịu Êm',
       subtitle: 'Kiểm tra cờ đỏ, âm ru & nguyên nhân',
     },
-    sos: {
-      title: 'SOS Cấp Cứu Nhanh',
-      subtitle: 'Gọi 115, hướng dẫn từng bước',
-    },
+    sos:
+      sosJump.stage === 'PREGNANCY'
+        ? { title: 'SOS Cờ Đỏ Thai Kỳ', subtitle: 'Gọi 115, cờ đỏ thai kỳ, đếm gò' }
+        : { title: 'SOS Cấp Cứu Nhanh', subtitle: 'Gọi 115, hướng dẫn từng bước' },
     qa_check: {
-      title: 'Hỏi Đáp & Màu Phân',
-      subtitle: 'Tra cứu triệu chứng & 6 màu phân',
+      title: 'Hỏi AI',
+      subtitle: 'Tra cứu triệu chứng',
     },
     study: {
-      title: 'Góc Học & Luyện 3D',
-      subtitle: '8 bài 3D, luyện sơ cứu & kính VR',
+      title: 'Học tập',
+      subtitle: 'Luyện tập thao tác, lý thuyết & quiz',
     },
   };
 
@@ -571,7 +767,7 @@ export function App() {
     { id: 'p_home', label: 'Hôm nay', icon: <IconHomeBaloom className="w-5 h-5" /> },
     { id: 'p_food', label: 'Ăn uống', icon: <IconBowlBaloom className="w-5 h-5" /> },
     { id: 'p_sos', label: 'SOS', icon: <IconSosSirenBaloom className="w-6 h-6" />, isCenterSos: true },
-    { id: 'p_study', label: 'Học & 3D', icon: <IconStudyBookBaloom className="w-5 h-5" /> },
+    { id: 'p_study', label: 'Học tập', icon: <IconStudyBookBaloom className="w-5 h-5" /> },
     { id: 'p_shop', label: 'Sắm đồ', icon: <IconBagBaloom className="w-5 h-5" /> },
   ];
 
@@ -580,7 +776,7 @@ export function App() {
     { id: 'crying', label: 'Dỗ Bé', icon: <IconHeartPlusBaloom className="w-5 h-5" /> },
     { id: 'sos', label: 'SOS', icon: <IconSosSirenBaloom className="w-6 h-6" />, isCenterSos: true },
     { id: 'qa_check', label: 'Hỏi AI', icon: <IconChatBaloom className="w-5 h-5" /> },
-    { id: 'study', label: 'Học & 3D', icon: <IconStudyBookBaloom className="w-5 h-5" /> },
+    { id: 'study', label: 'Học tập', icon: <IconStudyBookBaloom className="w-5 h-5" /> },
   ];
 
   const viewClass = (isCurrent: boolean) => {
@@ -631,7 +827,7 @@ export function App() {
                       Chúng mình đang mang bầu
                     </p>
                     <p className="text-[11.5px] text-[#7A6F7D] mt-0.5 leading-snug">
-                      Đếm ngược dự sinh · Hỏi AI đồ ăn · Lớp 3D &amp; luyện cờ đỏ · Sắm đồ có lọc nhóm
+                      Đếm ngược dự sinh · Hỏi AI đồ ăn · Học tập 3D &amp; cờ đỏ thai kỳ · Sắm đồ có lọc nhóm
                     </p>
                   </div>
                 </button>
@@ -689,7 +885,7 @@ export function App() {
                       Bé đã chào đời (0–3 tuổi)
                     </p>
                     <p className="text-[11.5px] text-[#7A6F7D] mt-0.5 leading-snug">
-                      Timeline nhắc việc · Dỗ bé ít chữ · Hỏi AI triệu chứng · 8 bài 3D tay 2 khúc
+                      Timeline nhắc việc · Dỗ bé · Hỏi AI triệu chứng · 10 bài thực hành 3D &amp; Camera AI, 15 bài lý thuyết
                     </p>
                   </div>
                 </button>
@@ -844,6 +1040,11 @@ export function App() {
               >
                 <PregnancyHomePage
                   profile={profile}
+                  nightMode={nightMode}
+                  completedPracticeCount={completedPracticeCount}
+                  completedTheoryCount={completedTheoryCount}
+                  checkedShopCount={checkedShopCount}
+                  shopItemCount={SHOP_ESSENTIALS.length}
                   onUpdateProfile={handleUpdateProfile}
                   onOpenBirthModal={handleOpenBirthModal}
                   onOpenProfileModal={() => {
@@ -867,6 +1068,8 @@ export function App() {
                 <PregnancyFoodPage
                   pregnancyWeek={profile.pregnancyWeek}
                   gender={profile.babyGender}
+                  nightMode={nightMode}
+                  onOpenTheoryLesson={openTheoryLesson}
                 />
               </div>
 
@@ -880,14 +1083,22 @@ export function App() {
                 className={viewClass(activePregnancyTab === 'p_sos')}
               >
                 <SosQuickPage
-                  stage="PREGNANCY"
+                  stage={pregnancySosJump.stage}
                   pregnancyWeek={profile.pregnancyWeek}
                   ageWeeks={ageWeeks}
+                  ageDays={ageDays}
+                  hasReachedOneYear={hasReachedOneYear}
                   gender={profile.babyGender}
+                  crossJourneyBack={
+                    pregnancySosJump.stage === 'POSTPARTUM'
+                      ? { label: '← Về SOS mẹ bầu (cờ đỏ thai kỳ)', onBack: backToJourneySos }
+                      : undefined
+                  }
                   nightMode={nightMode}
                   isActive={activePregnancyTab === 'p_sos'}
-                  initialScenarioId={sosJump.scenarioId}
-                  jumpNonce={sosJump.nonce}
+                  initialScenarioId={pregnancySosJump.scenarioId}
+                  initialHighlightZone={pregnancySosJump.highlightZone ?? null}
+                  jumpNonce={pregnancySosJump.nonce}
                   vrSession={vrSession}
                   emergencyContacts={profile.emergencyContacts ?? []}
                   onQuickAddContact={addContact}
@@ -896,7 +1107,7 @@ export function App() {
                     setShowProfileModal(true);
                   }}
                   onJumpToStudyDrills={() =>
-                    handleNavigatePregnancy('p_study', { studySubTab: 'drills' })
+                    handleNavigatePregnancy('p_study', { studySubTab: 'practice' })
                   }
                 />
               </div>
@@ -911,23 +1122,9 @@ export function App() {
                 className={viewClass(activePregnancyTab === 'p_study')}
               >
                 <StudyHubPage
+                  {...studyHubProps}
                   journey="PREGNANCY"
-                  ageWeeks={ageWeeks}
-                  gender={profile.babyGender}
-                  nightMode={nightMode}
                   isActive={activePregnancyTab === 'p_study'}
-                  initialSubTab={studyJump.subTab === 'drills' ? 'drills' : '3d'}
-                  initialPoseId={studyJump.poseId}
-                  studyNonce={studyJump.nonce}
-                  user={user}
-                  onUserChange={setUser}
-                  vrSession={vrSession}
-                  onVrSessionChange={handleVrSessionChange}
-                  completedPrenatalIds={profile.completedPrenatal3dIds ?? []}
-                  onTogglePrenatalDone={handleTogglePrenatal3dDone}
-                  completedDrillIds={profile.completedDrillIds ?? []}
-                  onMarkDrillCompleted={handleMarkDrillCompleted}
-                  onScrollToTop={() => scrollMainToTop(true)}
                 />
               </div>
 
@@ -942,7 +1139,8 @@ export function App() {
               >
                 <PregnancyShopPage
                   gender={profile.babyGender}
-                  checkedIds={profile.checkedShopItemIds ?? []}
+                  nightMode={nightMode}
+                  checkedIds={checkedShopItemIds}
                   onToggleChecked={handleToggleShopChecked}
                 />
               </div>
@@ -961,7 +1159,10 @@ export function App() {
                 <HomePage
                   profile={profile}
                   ageWeeks={ageWeeks}
+                  nightMode={nightMode}
                   activityVersion={activityVersion}
+                  completedPracticeCount={completedPracticeCount}
+                  completedTheoryCount={completedTheoryCount}
                   onLogActivity={handleLogActivity}
                   onUpdateProfile={handleUpdateProfile}
                   onOpenProfileModal={() => {
@@ -969,7 +1170,7 @@ export function App() {
                     setShowProfileModal(true);
                   }}
                   onQuickSwitchDemo={handleQuickSwitchDemo}
-                  onNavigate={handleNavigatePostpartum}
+                  onOpenStudy={() => handleNavigatePostpartum('study')}
                 />
               </div>
 
@@ -987,13 +1188,12 @@ export function App() {
                   babyBirthDate={profile.babyBirthDate}
                   ageWeeks={ageWeeks}
                   gender={profile.babyGender}
+                  nightMode={nightMode}
                   activityVersion={activityVersion}
                   onOpen3D={(poseId) =>
-                    handleNavigatePostpartum('study', { studySubTab: '3d', poseId })
+                    handleNavigatePostpartum('study', { poseId })
                   }
-                  onOpenSos={(scenarioId) =>
-                    handleNavigatePostpartum('sos', { scenarioId })
-                  }
+                  onOpenSos={handleJumpToSos}
                   onOpenContactsModal={() => {
                     setProfileModalFocusContacts(true);
                     setShowProfileModal(true);
@@ -1011,14 +1211,20 @@ export function App() {
                 className={viewClass(activeTab === 'sos')}
               >
                 <SosQuickPage
-                  stage="POSTPARTUM"
-                  pregnancyWeek={profile.pregnancyWeek}
+                  stage={sosJump.stage}
+                  pregnancyWeek={0}
                   ageWeeks={ageWeeks}
+                  ageDays={ageDays}
+                  hasReachedOneYear={hasReachedOneYear}
                   gender={profile.babyGender}
+                  crossJourneyBack={
+                    sosJump.stage === 'PREGNANCY'
+                      ? { label: '← Về SOS của bé', onBack: backToJourneySos }
+                      : undefined
+                  }
                   nightMode={nightMode}
                   isActive={activeTab === 'sos'}
                   initialScenarioId={sosJump.scenarioId}
-                  initialOpen3d={Boolean(sosJump.open3d)}
                   initialHighlightZone={sosJump.highlightZone ?? null}
                   jumpNonce={sosJump.nonce}
                   vrSession={vrSession}
@@ -1029,7 +1235,7 @@ export function App() {
                     setShowProfileModal(true);
                   }}
                   onJumpToStudyDrills={() =>
-                    handleNavigatePostpartum('study', { studySubTab: 'drills' })
+                    handleNavigatePostpartum('study', { studySubTab: 'practice' })
                   }
                 />
               </div>
@@ -1046,12 +1252,12 @@ export function App() {
                 <QaSymptomPage
                   ageWeeks={ageWeeks}
                   gender={profile.babyGender}
+                  nightMode={nightMode}
                   onOpen3D={(poseId) =>
-                    handleNavigatePostpartum('study', { studySubTab: '3d', poseId })
+                    handleNavigatePostpartum('study', { poseId })
                   }
-                  onOpenSos={(scenarioId) =>
-                    handleNavigatePostpartum('sos', { scenarioId })
-                  }
+                  onOpenSos={handleJumpToSos}
+                  onOpenTheoryLesson={openTheoryLesson}
                 />
               </div>
 
@@ -1065,30 +1271,9 @@ export function App() {
                 className={viewClass(activeTab === 'study')}
               >
                 <StudyHubPage
+                  {...studyHubProps}
                   journey="POSTPARTUM"
-                  ageWeeks={ageWeeks}
-                  gender={profile.babyGender}
-                  nightMode={nightMode}
                   isActive={activeTab === 'study'}
-                  initialSubTab={studyJump.subTab ?? '3d'}
-                  initialPoseId={studyJump.poseId}
-                  studyNonce={studyJump.nonce}
-                  user={user}
-                  onUserChange={setUser}
-                  vrSession={vrSession}
-                  onVrSessionChange={handleVrSessionChange}
-                  completedPrenatalIds={profile.completedPrenatal3dIds ?? []}
-                  onTogglePrenatalDone={handleTogglePrenatal3dDone}
-                  completedDrillIds={profile.completedDrillIds ?? []}
-                  onMarkDrillCompleted={handleMarkDrillCompleted}
-                  onJumpToSos3D={(scenarioId, highlightZone) =>
-                    handleNavigatePostpartum('sos', {
-                      scenarioId,
-                      openEmergency3d: true,
-                      highlightZone,
-                    })
-                  }
-                  onScrollToTop={() => scrollMainToTop(true)}
                 />
               </div>
             </>
@@ -1189,7 +1374,7 @@ export function App() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
             <form
               onSubmit={handleConfirmBirth}
-              className="baloom-card baloom-surface w-full max-w-[390px] p-5 border border-[#F2DAE7] space-y-3.5 animate-celebrate-pop"
+              className="nm-scope baloom-card baloom-surface w-full max-w-[390px] p-5 border border-[#F2DAE7] space-y-3.5 animate-celebrate-pop"
             >
               <div className="text-center">
                 <p className="font-mali text-lg font-bold text-[#C95A8A]">
@@ -1262,7 +1447,7 @@ export function App() {
             onClick={() => setBirthCelebrationName(null)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-5 cursor-pointer"
           >
-            <div className="baloom-card p-6 max-w-[340px] w-full text-center border-2 border-[#F2C3D8] animate-celebrate-pop">
+            <div className="nm-scope baloom-card baloom-surface p-6 max-w-[340px] w-full text-center border-2 border-[#F2C3D8] animate-celebrate-pop">
               <div className="flex justify-center">
                 <TeddyBearNurseryArt gender={profile.babyGender} className="w-36 h-28 animate-sparkle" />
               </div>
@@ -1270,7 +1455,7 @@ export function App() {
                 Chào mừng {birthCelebrationName}!
               </p>
               <p className="text-xs text-[#6B606E] mt-1 leading-relaxed">
-                Timeline lịch trình và bộ 8 bài 3D chăm bé đã sẵn sàng. Chạm nhẹ để bắt đầu nhé!
+                Lịch chăm bé, 10 bài thực hành và 15 bài lý thuyết đã sẵn sàng. Chạm nhẹ để bắt đầu nhé!
               </p>
             </div>
           </div>
@@ -1279,7 +1464,7 @@ export function App() {
         {/* ==================== MODAL HỒ SƠ & DANH BẠ KHẨN CẤP ==================== */}
         {showProfileModal && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-3">
-            <div className="baloom-card baloom-surface w-full max-w-[405px] max-h-[88dvh] overflow-y-auto baloom-scroll p-5 border border-[#F0DCE8] space-y-4 animate-gentle-in">
+            <div className="nm-scope baloom-card baloom-surface w-full max-w-[405px] max-h-[88dvh] overflow-y-auto baloom-scroll p-5 border border-[#F0DCE8] space-y-4 animate-gentle-in">
               <div className="flex items-center justify-between">
                 <h2 className="font-mali text-base font-bold text-[#352F36]">
                   {profileModalFocusContacts ? 'Danh bạ khẩn cấp người thân' : 'Hồ sơ & Danh bạ khẩn cấp'}

@@ -1,12 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { ActivityType, LocalProfile, NavTab } from '../types';
-import {
-  getThemeTokens,
-  IconChatBaloom,
-  IconCube3DBaloom,
-  IconHeartPlusBaloom,
-  IconStudyBookBaloom,
-} from '../components/BaloomIcons';
+import type { ActivityType, LocalProfile } from '../types';
+import { getThemeTokens, IconStudyBookBaloom } from '../components/BaloomIcons';
 import { SmartIllustration } from '../components/SmartIllustration';
 import { TimelineCard } from '../components/TimelineCard';
 import {
@@ -15,21 +9,22 @@ import {
   localDateKey,
   undoLastActivity,
 } from '../data/activityTracker';
+import { PRACTICE_LESSONS, THEORY_LESSONS } from '../data/learningCurriculum';
 import type { TimelineCategory } from '../data/timelineEngine';
-import { getDrillCardsForStage } from '../data/smartLookupEngine';
+import { NIGHT_TONES, pickNight } from '../utils/nightTone';
 
 interface HomePageProps {
   profile: LocalProfile;
   ageWeeks: number;
+  nightMode?: boolean;
   activityVersion: number;
+  completedPracticeCount: number;
+  completedTheoryCount: number;
   onLogActivity: (type: ActivityType) => void;
   onUpdateProfile: (patch: Partial<LocalProfile>) => void;
   onOpenProfileModal: () => void;
   onQuickSwitchDemo: () => void;
-  onNavigate: (
-    tab: NavTab,
-    options?: { poseId?: string; studySubTab?: '3d' | 'drills' | 'age_guide'; scenarioId?: string }
-  ) => void;
+  onOpenStudy: () => void;
 }
 
 const QUICK_LOGS: { type: ActivityType; label: string; noun: string }[] = [
@@ -48,14 +43,18 @@ function formatAgeBadge(ageWeeks: number): string {
 export const HomePage: React.FC<HomePageProps> = ({
   profile,
   ageWeeks,
+  nightMode = false,
   activityVersion,
+  completedPracticeCount,
+  completedTheoryCount,
   onLogActivity,
   onUpdateProfile,
   onOpenProfileModal,
   onQuickSwitchDemo,
-  onNavigate,
+  onOpenStudy,
 }) => {
   const t = getThemeTokens(profile.babyGender);
+  const night = nightMode;
   const [quickNotice, setQuickNotice] = useState<{
     cat: TimelineCategory;
     noun: string;
@@ -91,9 +90,6 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const todayLocal = localDateKey(new Date());
   const vitaminDTakenToday = profile.vitaminDTakenDate === todayLocal;
-
-  const ppDrills = useMemo(() => getDrillCardsForStage('POSTPARTUM'), []);
-  const doneDrills = ppDrills.filter((d) => (profile.completedDrillIds ?? []).includes(d.id)).length;
 
   const handleQuickLog = (type: ActivityType, noun: string) => {
     onLogActivity(type);
@@ -141,7 +137,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   return (
-    <div className="px-4 pt-2 pb-8 space-y-4">
+    <div className="nm-scope px-4 pt-2 pb-8 space-y-4">
       {/* Thanh Hồ sơ + Đổi hành trình Demo + Tông màu */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -149,7 +145,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             type="button"
             onClick={onOpenProfileModal}
             className="font-mali text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition-transform active:scale-95"
-            style={{ background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` }}
+            style={pickNight(
+              night,
+              { background: t.blobSoft, color: t.primaryText, border: `1.5px solid ${t.blobMain}` },
+              { background: NIGHT_TONES.pink.bg, color: NIGHT_TONES.pink.fg, border: `1.5px solid ${NIGHT_TONES.pink.border}` },
+            )}
           >
             Hồ sơ của bé
           </button>
@@ -257,69 +257,25 @@ export const HomePage: React.FC<HomePageProps> = ({
         vitaminDTakenToday={vitaminDTakenToday}
         onMarkFeedLogged={() => onLogActivity('feed')}
         onToggleVitaminD={handleToggleVitaminD}
-        onJumpToStudy3D={() => onNavigate('study', { studySubTab: '3d' })}
+        onJumpToStudy3D={onOpenStudy}
       />
 
-      {/* 3. LỐI TẮT GỌN ĐẸP TỚI CÁC KHU CHỨC NĂNG RIÊNG */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => onNavigate('crying')}
-          className="baloom-card baloom-surface p-3.5 border border-[#F2DCE8] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="w-9 h-9 rounded-2xl bg-[#FFF0F6] text-[#C95A8A] flex items-center justify-center">
-            <IconHeartPlusBaloom className="w-5 h-5" />
-          </div>
-          <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">Bé đang khóc?</div>
-          <p className="text-[11px] text-[#736877] leading-snug">
-            4 âm ru + 6 thẻ hình kiểm tra nhanh
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('qa_check')}
-          className="baloom-card baloom-surface p-3.5 border border-[#DCEBF6] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="w-9 h-9 rounded-2xl bg-[#EBF6FC] text-[#357CA3] flex items-center justify-center">
-            <IconChatBaloom className="w-5 h-5" />
-          </div>
-          <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">Hỏi AI &amp; Màu phân</div>
-          <p className="text-[11px] text-[#736877] leading-snug">
-            Tra triệu chứng bằng AI Gemini &amp; 6 màu phân
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('study', { studySubTab: '3d' })}
-          className="baloom-card baloom-surface p-3.5 border border-[#DCEBF6] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="w-9 h-9 rounded-2xl bg-[#EBF6FC] text-[#357CA3] flex items-center justify-center">
-            <IconCube3DBaloom className="w-5 h-5" />
-          </div>
-          <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">8 Bài 3D &amp; Kính VR</div>
-          <p className="text-[11px] text-[#736877] leading-snug">
-            Tay 2 khúc: bế, đạp xe, Tummy Time, xoa bụng
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('study', { studySubTab: 'drills' })}
-          className="baloom-card baloom-surface p-3.5 border border-[#EFE2EC] text-left space-y-1 active:scale-95 transition-transform"
-        >
-          <div className="w-9 h-9 rounded-2xl bg-[#F6EFF8] text-[#7E5587] flex items-center justify-center">
-            <IconStudyBookBaloom className="w-5 h-5" />
-          </div>
-          <div className="font-mali text-xs font-bold text-[#352F36] pt-0.5">
-            Học sơ cứu ({doneDrills}/{ppDrills.length})
-          </div>
-          <p className="text-[11px] text-[#736877] leading-snug">
-            Luyện phản xạ lúc bình tĩnh &amp; kiến thức tuổi
-          </p>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onOpenStudy}
+        className="baloom-card baloom-surface w-full p-3 border border-[#EFE2EC] text-left flex items-center gap-2.5 active:scale-95 transition-transform"
+      >
+        <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-2xl bg-[#F6EFF8] text-[#7E5587] grid place-items-center">
+          <IconStudyBookBaloom className="w-5 h-5" />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block font-mali text-xs font-bold text-[#352F36]">Tiến độ học tập</span>
+          <span className="block text-[11px] leading-snug text-[#736877]">
+            Thực hành {completedPracticeCount}/{PRACTICE_LESSONS.length} · Lý thuyết {completedTheoryCount}/{THEORY_LESSONS.length}
+          </span>
+        </span>
+        <span className="shrink-0 font-mali text-xs font-bold text-[#7E5587]">Học tiếp →</span>
+      </button>
     </div>
   );
 };
